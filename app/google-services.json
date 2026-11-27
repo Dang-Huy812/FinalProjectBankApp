@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1055594996550",
+    "project_id": "finalprojectbankapp",
+    "storage_bucket": "finalprojectbankapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1055594996550:android:b46fa7a25991a615677b47",
+        "android_client_info": {
+          "package_name": "com.example.finalprojectbankapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA4VR3RqVJwuhA3JOveYVc3Nuv9FK7iRJw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
