@@ -19,9 +19,9 @@ public class LoginActivity extends AppCompatActivity {
         super.onCreate(savInstanceState);
         setContentView(R.layout.activity_login);
 
-        editTextPassword.findViewById(R.id.editTextEmail);
-        editTextEmail.findViewById(R.id.editTextPassword);
-        btnLogin.findViewById(R.id.buttonLogin);
+        editTextPassword = findViewById(R.id.editTextPassword);
+        editTextEmail = findViewById(R.id.editTextEmail);
+        btnLogin = findViewById(R.id.buttonLogin);
 
         btnLogin.setOnClickListener(new View.OnClickListener() {
             @Override
