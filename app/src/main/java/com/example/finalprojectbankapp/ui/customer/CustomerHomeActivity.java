@@ -33,6 +33,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
     private RecyclerView recyclerViewAccounts;
     private MaterialButton buttonLogout;
     private MaterialButton buttonOpenProfile;
+    private MaterialButton buttonOpenTransfer;
 
     private AccountAdapter accountAdapter;
     private SessionViewModel sessionViewModel;
@@ -66,6 +67,17 @@ public class CustomerHomeActivity extends AppCompatActivity {
             }
         });
 
+        buttonOpenTransfer.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                Intent intent = new Intent(
+                        CustomerHomeActivity.this,
+                        TransferActivity.class
+                );
+                startActivity(intent);
+            }
+        });
+
         buttonOpenProfile.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -86,6 +98,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
         textViewEmpty = findViewById(R.id.textViewEmpty);
         progressBarHome = findViewById(R.id.progressBarHome);
         buttonOpenProfile = findViewById(R.id.buttonOpenProfile);
+        buttonOpenTransfer = findViewById(R.id.buttonOpenTransfer);
         recyclerViewAccounts = findViewById(R.id.recyclerViewAccounts);
         buttonLogout = findViewById(R.id.buttonLogout);
     }

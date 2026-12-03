@@ -198,8 +198,9 @@ public class AccountRepository {
                             FirebaseFirestoreException.Code.ALREADY_EXISTS);
                 }
 
+                String ownerName = ownerSnapshot.getString("fullName");
                 Map<String, Object> accountData =
-                        buildAccountData(accountNumber, request, officerUid);
+                        buildAccountData(accountNumber, request, officerUid, ownerName);
                 transaction.set(accountReference, accountData);
                 return accountNumber;
             }
@@ -222,7 +223,7 @@ public class AccountRepository {
 
     private Map<String, Object> buildAccountData(String accountNumber,
                                                  OpenAccountRequest request,
-                                                 String officerUid) {
+                                                 String officerUid, String ownerName) {
         Date startDate = new Date();
         String type = request.getType();
 
@@ -233,6 +234,10 @@ public class AccountRepository {
         data.put("status", Account.STATUS_ACTIVE);
         data.put("createdAt", FieldValue.serverTimestamp());
         data.put("createdBy", officerUid);
+
+        if (ownerName != null) {
+            data.put("ownerName", ownerName);
+        }
 
         if (Account.TYPE_CHECKING.equals(type)) {
             data.put("balance", request.getAmount());

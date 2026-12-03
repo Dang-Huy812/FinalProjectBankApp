@@ -22,6 +22,7 @@ public class Account {
     private String status;
     private Timestamp createdAt;
     private String createdBy;
+    private String ownerName;
 
     // Checking và Saving
     private Long balance;
@@ -181,5 +182,13 @@ public class Account {
 
     public void setNextDueDate(Timestamp nextDueDate) {
         this.nextDueDate = nextDueDate;
+    }
+
+    public String getOwnerName() {
+        return this.ownerName;
+    }
+
+    public void setOwnerName(String ownerName) {
+        this.ownerName = ownerName;
     }
 }

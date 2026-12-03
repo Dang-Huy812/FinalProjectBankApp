@@ -22,15 +22,12 @@ import com.example.finalprojectbankapp.R;
 import com.example.finalprojectbankapp.data.model.TransactionReceipt;
 import com.example.finalprojectbankapp.ui.common.OtpActivity;
 import com.example.finalprojectbankapp.ui.common.ScreenNavigator;
-import com.example.finalprojectbankapp.util.DateTimeUtil;
 import com.example.finalprojectbankapp.util.MoneyFormatter;
 import com.example.finalprojectbankapp.util.Resource;
 import com.example.finalprojectbankapp.util.TransactionValidator;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
-
-import java.util.Date;
 
 // Nạp / rút tiền cho tài khoản checking: form -> xác nhận -> OTP -> commit -> biên lai.
 public class DepositWithdrawActivity extends AppCompatActivity {
@@ -233,40 +230,31 @@ public class DepositWithdrawActivity extends AppCompatActivity {
 
         TransactionReceipt receipt = resource.getData();
         if (receipt != null) {
-            showReceiptDialog(receipt);
+            openReceipt(receipt);
         }
     }
 
-    // Biên lai tạm thời bằng hộp thoại. Việc 27 sẽ thay bằng màn biên lai dùng chung.
-    private void showReceiptDialog(TransactionReceipt receipt) {
+    private void openReceipt(TransactionReceipt receipt) {
         String title = "Rút tiền thành công";
         if (isDeposit) {
             title = "Nạp tiền thành công";
         }
 
-        StringBuilder stringBuilder = new StringBuilder();
-        stringBuilder.append("Mã giao dịch: ").append(receipt.getReferenceCode()).append("\n");
-        stringBuilder.append("Thời gian: ")
-                .append(DateTimeUtil.formatDateTime(new Date())).append("\n");
-        stringBuilder.append("Tài khoản: ").append(receipt.getAccountNumber()).append("\n");
-        stringBuilder.append("Số tiền: ").append(MoneyFormatter.formatVnd(receipt.getAmount()))
-                .append("\n");
-        stringBuilder.append("Số dư sau giao dịch: ")
-                .append(MoneyFormatter.formatVnd(receipt.getBalanceAfter()));
-        if (receipt.getDescription() != null && !receipt.getDescription().isEmpty()) {
-            stringBuilder.append("\nNội dung: ").append(receipt.getDescription());
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setMessage(stringBuilder.toString())
-                .setCancelable(false)
-                .setPositiveButton("Đóng", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        finish();
-                    }
-                })
-                .show();
+        Intent receiptIntent = ReceiptActivity.createIntent(
+                this,
+                title,
+                receipt.getReferenceCode(),
+                receipt.getAccountNumber(),
+                null,
+                null,
+                receipt.getAmount(),
+                0L,
+                receipt.getBalanceAfter(),
+                receipt.getDescription(),
+                System.currentTimeMillis()
+        );
+        startActivity(receiptIntent);
+        finish();
     }
+    // Biên lai tạm thời bằng hộp thoại. Việc 27 sẽ thay bằng màn biên lai dùng chung.
 }

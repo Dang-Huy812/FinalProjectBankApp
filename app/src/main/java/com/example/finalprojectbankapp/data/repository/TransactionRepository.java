@@ -48,6 +48,12 @@ public class TransactionRepository {
         void onError(String message);
     }
 
+    public interface ReceiverCallback {
+        void onFound(Account receiverAccount);
+
+        void onError(String message);
+    }
+
     // Nạp tiền vào tài khoản checking của chính mình.
     public void deposit(final String ownerUid,
                         final String accountNumber,
@@ -68,6 +74,46 @@ public class TransactionRepository {
                 false, callback);
     }
 
+    // Tra tài khoản nhận theo số tài khoản (chỉ nhận tài khoản checking đang hoạt động).
+    public void findReceiverAccount(final String accountNumber,
+                                    final ReceiverCallback callback) {
+        firebaseFirestore.collection(COLLECTION_ACCOUNTS)
+                .document(accountNumber)
+                .get()
+                .addOnSuccessListener(new OnSuccessListener<DocumentSnapshot>() {
+                    @Override
+                    public void onSuccess(DocumentSnapshot documentSnapshot) {
+                        if (!documentSnapshot.exists()) {
+                            callback.onError("Không tìm thấy tài khoản nhận");
+                            return;
+                        }
+
+                        Account account = documentSnapshot.toObject(Account.class);
+                        if (account == null) {
+                            callback.onError("Dữ liệu tài khoản nhận không hợp lệ");
+                            return;
+                        }
+                        account.setAccountNumber(documentSnapshot.getId());
+
+                        if (!Account.TYPE_CHECKING.equals(account.getType())) {
+                            callback.onError("Chỉ chuyển được tới tài khoản thanh toán");
+                            return;
+                        }
+                        if (!Account.STATUS_ACTIVE.equals(account.getStatus())) {
+                            callback.onError("Tài khoản nhận đã đóng");
+                            return;
+                        }
+
+                        callback.onFound(account);
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception exception) {
+                        callback.onError(translateError(exception));
+                    }
+                });
+    }
     // Chuyển tiền giữa hai tài khoản checking cùng ngân hàng.
     // Trừ người gửi và cộng người nhận trong CÙNG một transaction, ghi 2 bản ghi lịch sử.
     public void transferInternal(final String senderUid,
@@ -150,19 +196,29 @@ public class TransactionRepository {
                 toUpdates.put("balance", Long.valueOf(toBalanceAfter));
                 transaction.update(toReference, toUpdates);
 
-                transaction.set(debitRecordReference, buildRecordData(
+                Map<String, Object> debitData = buildRecordData(
                         referenceCode, senderUid, fromAccountNumber,
                         TransactionRecord.TYPE_TRANSFER_OUT,
                         TransactionRecord.DIRECTION_DEBIT,
                         amount, fromBalanceAfter, description,
-                        toAccountNumber, transferId));
+                        toAccountNumber, transferId);
+                String receiverName = toSnapshot.getString("ownerName");
+                if (receiverName != null) {
+                    debitData.put("counterpartyName", receiverName);
+                }
+                transaction.set(debitRecordReference, debitData);
 
-                transaction.set(creditRecordReference, buildRecordData(
+                Map<String, Object> creditData = buildRecordData(
                         referenceCode, toSnapshot.getString("ownerUid"), toAccountNumber,
                         TransactionRecord.TYPE_TRANSFER_IN,
                         TransactionRecord.DIRECTION_CREDIT,
                         amount, toBalanceAfter, description,
-                        fromAccountNumber, transferId));
+                        fromAccountNumber, transferId);
+                String senderName = fromSnapshot.getString("ownerName");
+                if (senderName != null) {
+                    creditData.put("counterpartyName", senderName);
+                }
+                transaction.set(creditRecordReference, creditData);
 
                 return Long.valueOf(fromBalanceAfter);
             }

@@ -61,5 +61,13 @@
             android:name=".ui.common.OtpActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.customer.TransferActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.customer.ReceiptActivity"
+            android:exported="false" />
+
     </application>
 </manifest>

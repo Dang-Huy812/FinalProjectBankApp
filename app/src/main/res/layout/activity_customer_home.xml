@@ -94,6 +94,13 @@
         android:layout_weight="1" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/buttonOpenTransfer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Chuyển tiền" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/buttonOpenProfile"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
