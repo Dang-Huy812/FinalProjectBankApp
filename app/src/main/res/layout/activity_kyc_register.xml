@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -9,69 +10,90 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <TextView
-            android:id="@+id/textViewKycCustomerName"
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:layout_height="wrap_content">
 
-        <TextView
-            android:id="@+id/textViewKycStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Đang tải..." />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
 
-        <ImageView
-            android:id="@+id/imageViewKycFace"
-            android:layout_width="match_parent"
-            android:layout_height="260dp"
-            android:layout_marginTop="12dp"
-            android:background="#EEEEEE"
-            android:contentDescription="Ảnh khuôn mặt"
-            android:scaleType="fitCenter" />
+                <TextView
+                    android:id="@+id/textViewKycCustomerName"
+                    style="@style/Bank.Text.Headline"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="20sp" />
 
-        <TextView
-            android:id="@+id/textViewKycImageCaption"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="" />
+                <TextView
+                    android:id="@+id/textViewKycStatus"
+                    style="@style/Bank.Text.Info"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Đang tải..." />
 
-        <TextView
-            android:id="@+id/textViewKycError"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#D32F2F"
-            android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/imageViewKycFace"
+                    android:layout_width="match_parent"
+                    android:layout_height="260dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_image_frame"
+                    android:contentDescription="Ảnh khuôn mặt"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter" />
 
-        <TextView
-            android:id="@+id/textViewKycSuccess"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#2E7D32"
-            android:visibility="gone" />
+                <TextView
+                    android:id="@+id/textViewKycImageCaption"
+                    style="@style/Bank.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:text="" />
 
-        <Button
-            android:id="@+id/buttonKycCapture"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Chụp khuôn mặt" />
+                <TextView
+                    android:id="@+id/textViewKycError"
+                    style="@style/Bank.Text.Error"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:visibility="gone" />
 
-        <Button
-            android:id="@+id/buttonKycSave"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:enabled="false"
-            android:text="Lưu đăng ký eKYC" />
+                <TextView
+                    android:id="@+id/textViewKycSuccess"
+                    style="@style/Bank.Text.Success"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:visibility="gone" />
 
-        <ProgressBar
-            android:id="@+id/progressBarKyc"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonKycCapture"
+                    style="@style/Widget.Bank.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="Chụp khuôn mặt" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonKycSave"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:enabled="false"
+                    android:text="Lưu đăng ký eKYC" />
+
+                <ProgressBar
+                    android:id="@+id/progressBarKyc"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="12dp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 </ScrollView>

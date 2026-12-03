@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true">
@@ -7,34 +8,44 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
         android:padding="24dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Nhập mã OTP"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_icon_circle"
+            android:importantForAccessibility="no"
+            android:padding="18dp"
+            android:src="@drawable/ic_lock" />
 
         <TextView
+            style="@style/Bank.Text.Headline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Nhập mã OTP" />
+
+        <TextView
+            style="@style/Bank.Text.Caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Mã gồm 6 chữ số đã được gửi qua thông báo trên thiết bị của bạn."
-            android:textSize="14sp" />
+            android:gravity="center"
+            android:text="Mã gồm 6 chữ số đã được gửi qua thông báo trên thiết bị của bạn." />
 
         <TextView
             android:id="@+id/textViewOtpSummary"
+            style="@style/Bank.Text.Info"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="20dp"
             android:lineSpacingExtra="4dp"
-            android:textSize="16sp"
             android:textStyle="bold" />
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
@@ -49,11 +60,13 @@
                 android:letterSpacing="0.4"
                 android:maxLength="6"
                 android:maxLines="1"
-                android:textSize="24sp" />
+                android:textSize="24sp"
+                android:textStyle="bold" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
             android:id="@+id/textViewOtpCountdown"
+            style="@style/Bank.Text.Caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -62,18 +75,16 @@
 
         <TextView
             android:id="@+id/textViewOtpError"
+            style="@style/Bank.Text.Error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:textColor="#D32F2F"
-            android:textSize="14sp"
             android:visibility="gone" />
 
         <ProgressBar
             android:id="@+id/progressBarOtp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
             android:layout_marginTop="12dp"
             android:visibility="gone" />
 
@@ -87,12 +98,11 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonResendOtp"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/Widget.Bank.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:enabled="false"
             android:text="Gửi lại mã" />
-
     </LinearLayout>
 </ScrollView>

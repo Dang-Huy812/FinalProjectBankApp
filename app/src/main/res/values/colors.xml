@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
+    <color name="bank_primary">#0D47A1</color>
+    <color name="bank_primary_dark">#082F6B</color>
+    <color name="bank_primary_light">#E3ECFB</color>
+    <color name="bank_accent">#00A99D</color>
+    <color name="bank_background">#F4F6FB</color>
+    <color name="bank_surface">#FFFFFF</color>
+    <color name="bank_stroke">#E3E8F0</color>
+    <color name="bank_text_primary">#1B2430</color>
+    <color name="bank_text_secondary">#6B7685</color>
+    <color name="bank_on_dark_soft">#CCFFFFFF</color>
+    <color name="bank_error">#D32F2F</color>
+    <color name="bank_error_bg">#FDECEA</color>
+    <color name="bank_success">#2E7D32</color>
+    <color name="bank_success_bg">#E8F5E9</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ===== NÚT ===== -->
+    <style name="Widget.Bank.Button" parent="Widget.MaterialComponents.Button">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">14dp</item>
+    </style>
+
+    <style name="Widget.Bank.Button.Outlined" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="strokeColor">@color/bank_primary</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="Widget.Bank.Button.Outlined.Danger">
+        <item name="android:textColor">@color/bank_error</item>
+        <item name="strokeColor">@color/bank_error</item>
+        <item name="rippleColor">@color/bank_error_bg</item>
+    </style>
+
+    <style name="Widget.Bank.Button.OnDark" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="android:minHeight">40dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="cornerRadius">20dp</item>
+        <item name="strokeColor">@color/white</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="Widget.Bank.Button.Tile" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="android:minHeight">96dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:textColor">@color/bank_text_primary</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="iconGravity">top</item>
+        <item name="iconSize">28dp</item>
+        <item name="iconPadding">8dp</item>
+        <item name="iconTint">@color/bank_primary</item>
+        <item name="backgroundTint">@color/bank_surface</item>
+        <item name="strokeColor">@color/bank_stroke</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="Widget.Bank.Button.Tile.Danger">
+        <item name="android:textColor">@color/bank_error</item>
+        <item name="iconTint">@color/bank_error</item>
+    </style>
+
+    <!-- ===== Ô NHẬP, THẺ, SPINNER ===== -->
+    <style name="Widget.Bank.TextInput" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+        <item name="boxBackgroundColor">@color/bank_surface</item>
+    </style>
+
+    <style name="Widget.Bank.Card" parent="Widget.MaterialComponents.CardView">
+        <item name="cardCornerRadius">16dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardBackgroundColor">@color/bank_surface</item>
+        <item name="strokeColor">@color/bank_stroke</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="Widget.Bank.Spinner" parent="Widget.AppCompat.Spinner">
+        <item name="android:background">@drawable/bg_spinner</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">40dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Bank.Circle" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!-- ===== CHỮ ===== -->
+    <style name="Bank.Text" parent="">
+        <item name="android:textColor">@color/bank_text_primary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+
+    <style name="Bank.Text.Headline">
+        <item name="android:textSize">24sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Bank.Text.Title">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Bank.Text.Label">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/bank_text_secondary</item>
+    </style>
+
+    <style name="Bank.Text.Caption">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/bank_text_secondary</item>
+    </style>
+
+    <style name="Bank.Text.Money">
+        <item name="android:textSize">30sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Bank.Text.OnDark">
+        <item name="android:textColor">@color/white</item>
+    </style>
+
+    <style name="Bank.Text.OnDarkSoft">
+        <item name="android:textColor">@color/bank_on_dark_soft</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="Bank.Text.Error">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/bank_error</item>
+        <item name="android:background">@drawable/bg_message_error</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+    <style name="Bank.Text.Success">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/bank_success</item>
+        <item name="android:background">@drawable/bg_message_success</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+    <style name="Bank.Text.Info">
+        <item name="android:textSize">15sp</item>
+        <item name="android:background">@drawable/bg_info_box</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+</resources>

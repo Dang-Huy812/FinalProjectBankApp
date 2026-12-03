@@ -4,83 +4,95 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    app:cardCornerRadius="8dp"
-    app:cardElevation="2dp">
+    android:layout_marginBottom="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="12dp">
+        android:orientation="horizontal"
+        android:padding="14dp">
+
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_icon_circle"
+            android:importantForAccessibility="no"
+            android:padding="10dp"
+            android:src="@drawable/ic_swap" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/textViewTransactionType"
-                android:layout_width="0dp"
+                style="@style/Bank.Text.Title"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:text="Chuyển tiền"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/textViewTransactionAccount"
+                style="@style/Bank.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Tài khoản: 123456789" />
+
+            <TextView
+                android:id="@+id/textViewTransactionCounterparty"
+                style="@style/Bank.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Đối tác: 987654321" />
+
+            <TextView
+                android:id="@+id/textViewTransactionDescription"
+                style="@style/Bank.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Nội dung giao dịch" />
+
+            <TextView
+                android:id="@+id/textViewTransactionDate"
+                style="@style/Bank.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="03/12/2026 10:30"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:gravity="end"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/textViewTransactionAmount"
+                style="@style/Bank.Text.Title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="100.000 ₫"
-                android:textSize="16sp"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/textViewTransactionStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Thành công"
+                android:textColor="#2E7D32"
+                android:textSize="12sp"
                 android:textStyle="bold" />
-
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/textViewTransactionAccount"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Tài khoản: 123456789"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/textViewTransactionCounterparty"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Đối tác: 987654321"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/textViewTransactionDescription"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Nội dung giao dịch"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/textViewTransactionDate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="03/12/2026 10:30"
-            android:textColor="#757575"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/textViewTransactionStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Thành công"
-            android:textColor="#2E7D32"
-            android:textSize="12sp" />
-
     </LinearLayout>
-
 </com.google.android.material.card.MaterialCardView>

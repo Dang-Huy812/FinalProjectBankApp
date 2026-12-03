@@ -1,138 +1,207 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="16dp">
+    android:fillViewport="true">
 
-    <TextView
-        android:id="@+id/textViewTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Trang chủ khách hàng"
-        android:textSize="22sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/textViewUserEmail"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textSize="14sp" />
-
-    <com.google.android.material.card.MaterialCardView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        app:cardCornerRadius="8dp"
-        app:cardElevation="2dp">
+        android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_gradient_header"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingStart="20dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="72dp">
 
             <TextView
+                android:id="@+id/textViewTitle"
+                style="@style/Bank.Text.Headline"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tổng tài sản"
-                android:textSize="14sp" />
+                android:text="Trang chủ khách hàng"
+                android:textColor="@color/white"/>
+
+            <TextView
+                android:id="@+id/textViewUserEmail"
+                style="@style/Bank.Text.OnDarkSoft"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="-52dp"
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/bg_balance_card"
+            android:elevation="6dp"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                style="@style/Bank.Text.OnDarkSoft"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tổng tài sản" />
 
             <TextView
                 android:id="@+id/textViewTotalAssets"
+                style="@style/Bank.Text.Money"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="0 ₫"
-                android:textSize="28sp"
-                android:textStyle="bold" />
+                android:textColor="@color/white"/>
 
             <TextView
                 android:id="@+id/textViewTotalDebt"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="#D32F2F"
+                android:layout_marginTop="6dp"
+                android:textColor="#FFCDD2"
                 android:textSize="14sp"
                 android:visibility="gone" />
-
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
 
-    <TextView
-        android:id="@+id/textViewError"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:textColor="#D32F2F"
-        android:textSize="14sp"
-        android:visibility="gone" />
+        <TextView
+            android:id="@+id/textViewError"
+            style="@style/Bank.Text.Error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="16dp"
+            android:visibility="gone" />
 
-    <TextView
-        android:id="@+id/textViewEmpty"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Bạn chưa có tài khoản nào. Vui lòng liên hệ nhân viên ngân hàng."
-        android:textSize="14sp"
-        android:visibility="gone" />
+        <ProgressBar
+            android:id="@+id/progressBarHome"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp"
+            android:visibility="gone" />
 
-    <ProgressBar
-        android:id="@+id/progressBarHome"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="16dp"
-        android:visibility="gone" />
+        <TextView
+            style="@style/Bank.Text.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="20dp"
+            android:text="Tài khoản của bạn" />
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerViewAccounts"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_weight="1" />
+        <TextView
+            android:id="@+id/textViewEmpty"
+            style="@style/Bank.Text.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="16dp"
+            android:text="Bạn chưa có tài khoản nào. Vui lòng liên hệ nhân viên ngân hàng."
+            android:visibility="gone" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/buttonOpenInterbank"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Chuyển tiền liên ngân hàng" />
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerViewAccounts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:nestedScrollingEnabled="false"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/buttonOpenBillPayment"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Thanh toán hoá đơn điện, nước" />
+        <TextView
+            style="@style/Bank.Text.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="20dp"
+            android:text="Dịch vụ" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/buttonOpenHistory"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Lịch sử giao dịch" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/buttonOpenTransfer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Chuyển tiền" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonOpenTransfer"
+                style="@style/Widget.Bank.Button.Tile"
+                android:layout_width="0dp"
+                android:layout_height="96dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:text="Chuyển tiền"
+                app:icon="@drawable/ic_send" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/buttonOpenProfile"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Hồ sơ cá nhân" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonOpenInterbank"
+                style="@style/Widget.Bank.Button.Tile"
+                android:layout_width="0dp"
+                android:layout_height="96dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:text="Liên ngân hàng"
+                app:icon="@drawable/ic_swap" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/buttonLogout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Đăng xuất" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonOpenBillPayment"
+                style="@style/Widget.Bank.Button.Tile"
+                android:layout_width="0dp"
+                android:layout_height="96dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:text="Hoá đơn"
+                app:icon="@drawable/ic_receipt" />
+        </LinearLayout>
 
-</LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="24dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonOpenHistory"
+                style="@style/Widget.Bank.Button.Tile"
+                android:layout_width="0dp"
+                android:layout_height="96dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:text="Lịch sử"
+                app:icon="@drawable/ic_history" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonOpenProfile"
+                style="@style/Widget.Bank.Button.Tile"
+                android:layout_width="0dp"
+                android:layout_height="96dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:text="Hồ sơ"
+                app:icon="@drawable/ic_person" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonLogout"
+                style="@style/Widget.Bank.Button.Tile.Danger"
+                android:layout_width="0dp"
+                android:layout_height="96dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:text="Đăng xuất"
+                app:icon="@drawable/ic_logout" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
