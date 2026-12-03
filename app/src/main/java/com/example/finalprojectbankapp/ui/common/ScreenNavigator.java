@@ -30,6 +30,14 @@ public class ScreenNavigator {
         startAsNewTask(currentActivity, homeIntent);
     }
 
+    // Mở một màn hình của Officer (không xoá màn trước để nút Back quay lại được).
+    public static void openOfficerScreen(Activity currentActivity,
+                                         Class<? extends Activity> screenClass) {
+        Intent screenIntent = new Intent(currentActivity, screenClass);
+        screenIntent.putExtra(EXTRA_USER_ROLE, User.ROLE_OFFICER);
+        currentActivity.startActivity(screenIntent);
+    }
+
     public static void openLoginScreen(Activity currentActivity) {
         Intent loginIntent = new Intent(currentActivity, LoginActivity.class);
         startAsNewTask(currentActivity, loginIntent);

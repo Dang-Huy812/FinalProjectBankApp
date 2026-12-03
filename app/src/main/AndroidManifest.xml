@@ -28,6 +28,9 @@
 
         <activity android:name=".ui.officer.OfficerHomeActivity"
             android:exported="false"/>
+
+        <activity android:name=".ui.officer.CreateCustomerActivity"
+            android:exported="false"/>
     </application>
 
 </manifest>

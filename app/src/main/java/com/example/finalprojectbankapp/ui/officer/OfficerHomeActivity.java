@@ -16,6 +16,7 @@ import com.google.android.material.button.MaterialButton;
 public class OfficerHomeActivity extends AppCompatActivity {
 
     private TextView textViewUserEmail;
+    private MaterialButton buttonCreateCustomer;
     private MaterialButton buttonLogout;
     private SessionViewModel sessionViewModel;
 
@@ -32,6 +33,7 @@ public class OfficerHomeActivity extends AppCompatActivity {
         setContentView(R.layout.activity_officer_home);
 
         textViewUserEmail = findViewById(R.id.textViewUserEmail);
+        buttonCreateCustomer = findViewById(R.id.buttonCreateCustomer);
         buttonLogout = findViewById(R.id.buttonLogout);
         sessionViewModel = new ViewModelProvider(this).get(SessionViewModel.class);
 
@@ -40,6 +42,14 @@ public class OfficerHomeActivity extends AppCompatActivity {
             userEmail = "";
         }
         textViewUserEmail.setText("Xin chào, " + userEmail);
+
+        buttonCreateCustomer.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                ScreenNavigator.openOfficerScreen(
+                        OfficerHomeActivity.this, CreateCustomerActivity.class);
+            }
+        });
 
         buttonLogout.setOnClickListener(new View.OnClickListener() {
             @Override
