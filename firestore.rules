@@ -47,5 +47,14 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow write: if isOfficer();
     }
+
+    match /audit_logs/{logId} {
+      allow read: if isOfficer();
+
+      allow create: if isOfficer()
+        && request.resource.data.actorUid == request.auth.uid;
+
+      allow update, delete: if false;
+    }
   }
 }
