@@ -1,4 +1,4 @@
-package com.example.finalprojectbankapp.ui;
+package com.example.finalprojectbankapp.ui.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -10,7 +10,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.finalprojectbankapp.R;
-import com.example.finalprojectbankapp.repository.AuthRepository;
+import com.example.finalprojectbankapp.data.repository.AuthRepository;
 
 public class LoginActivity extends AppCompatActivity {
     private EditText editTextEmail, editTextPassword;

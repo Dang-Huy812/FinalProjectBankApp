@@ -1,4 +1,4 @@
-package com.example.finalprojectbankapp.ui;
+package com.example.finalprojectbankapp.ui.auth;
 
 import android.content.Intent;
 import android.os.Bundle;

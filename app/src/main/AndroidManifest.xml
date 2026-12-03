@@ -12,7 +12,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.FinalProjectBankApp">
 
-        <activity android:name=".ui.SplashActivity"
+        <activity android:name=".ui.auth.SplashActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -20,10 +20,10 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ui.MainActivity"
+        <activity android:name=".ui.auth.MainActivity"
             android:exported="false"/>
 
-        <activity android:name=".ui.LoginActivity"
+        <activity android:name=".ui.auth.LoginActivity"
             android:exported="false"/>
     </application>
 

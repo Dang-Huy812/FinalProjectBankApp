@@ -1,4 +1,4 @@
-package com.example.finalprojectbankapp.model;
+package com.example.finalprojectbankapp.data.model;
 
 public class User {
     private String uid, email, role, status;
