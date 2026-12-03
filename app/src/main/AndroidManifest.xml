@@ -41,5 +41,12 @@
         <activity android:name=".ui.customer.AccountDetailActivity"
             android:exported="false"/>
 
+        <activity android:name=".ui.officer.CustomerListActivity"
+            android:exported="false"/>
+
+        <activity
+            android:name=".ui.officer.CustomerDetailActivity"
+            android:exported="false" />
+
     </application>
 </manifest>
