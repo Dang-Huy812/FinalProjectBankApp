@@ -73,5 +73,9 @@
             android:name=".ui.customer.TransactionHistoryActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.customer.InterbankActivity"
+            android:exported="false" />
+
     </application>
 </manifest>

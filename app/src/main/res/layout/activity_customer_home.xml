@@ -95,6 +95,12 @@
         android:layout_weight="1" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/buttonOpenInterbank"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Chuyển tiền liên ngân hàng" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/buttonOpenHistory"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

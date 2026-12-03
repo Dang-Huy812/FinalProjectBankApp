@@ -47,6 +47,12 @@ public class TransactionRepository {
     private final FirebaseFirestore firebaseFirestore = FirebaseFirestore.getInstance();
     private final SecureRandom secureRandom = new SecureRandom();
 
+    public interface InterbankFeeCallback {
+        void onSuccess(long fee);
+
+        void onError(String message);
+    }
+
     public interface TransactionCallback {
         void onSuccess(String referenceCode, long balanceAfter);
 
@@ -568,5 +574,213 @@ public class TransactionRepository {
             }
         }
         return "Giao dịch thất bại: " + exception.getMessage();
+    }
+
+    public void getInterbankFee(final InterbankFeeCallback callback) {
+        firebaseFirestore.collection(COLLECTION_CONFIG)
+                .document(DOCUMENT_LIMITS)
+                .get()
+                .addOnSuccessListener(new OnSuccessListener<DocumentSnapshot>() {
+                    @Override
+                    public void onSuccess(DocumentSnapshot snapshot) {
+                        if (!snapshot.exists()) {
+                            callback.onError("Chưa cấu hình phí chuyển liên ngân hàng");
+                            return;
+                        }
+
+                        Long fee = snapshot.getLong("interbankFee");
+
+                        if (fee == null || fee.longValue() < 0L) {
+                            callback.onError("Phí chuyển liên ngân hàng chưa hợp lệ");
+                            return;
+                        }
+
+                        callback.onSuccess(fee.longValue());
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception exception) {
+                        callback.onError(
+                                "Không thể lấy phí chuyển khoản: "
+                                        + exception.getMessage()
+                        );
+                    }
+                });
+    }
+
+    public void transferInterbank(
+            final String senderUid,
+            final String fromAccountNumber,
+            final String toBankCode,
+            final String toBankName,
+            final String toAccountNumber,
+            final String toAccountName,
+            final long amount,
+            final long fee,
+            final String description,
+            final TransactionCallback callback
+    ) {
+        String validationError = TransactionValidator.validateAmount(amount);
+
+        if (validationError != null) {
+            callback.onError(validationError);
+            return;
+        }
+
+        if (senderUid == null || senderUid.trim().isEmpty()) {
+            callback.onError("Không xác định được người gửi");
+            return;
+        }
+
+        if (toBankCode == null || toBankCode.trim().isEmpty()
+                || toAccountNumber == null || toAccountNumber.trim().isEmpty()
+                || toAccountName == null || toAccountName.trim().isEmpty()) {
+            callback.onError("Thông tin ngân hàng nhận không hợp lệ");
+            return;
+        }
+
+        if (fee < 0L || amount > Long.MAX_VALUE - fee) {
+            callback.onError("Số tiền giao dịch không hợp lệ");
+            return;
+        }
+
+        final long totalAmount = amount + fee;
+
+        final DocumentReference fromReference = firebaseFirestore
+                .collection(COLLECTION_ACCOUNTS)
+                .document(fromAccountNumber);
+
+        final DocumentReference limitsReference = firebaseFirestore
+                .collection(COLLECTION_CONFIG)
+                .document(DOCUMENT_LIMITS);
+
+        final DocumentReference transactionReference = firebaseFirestore
+                .collection(COLLECTION_TRANSACTIONS)
+                .document();
+
+        final DocumentReference interbankReference = firebaseFirestore
+                .collection("interbank_transfers")
+                .document();
+
+        final String referenceCode = generateReferenceCode();
+
+        firebaseFirestore.runTransaction(new Transaction.Function<Long>() {
+            @Nullable
+            @Override
+            public Long apply(@NonNull Transaction transaction)
+                    throws FirebaseFirestoreException {
+
+                // 1. ĐỌC DỮ LIỆU
+                DocumentSnapshot accountSnapshot = transaction.get(fromReference);
+                DocumentSnapshot limitsSnapshot = transaction.get(limitsReference);
+
+                // 2. KIỂM TRA TÀI KHOẢN
+                requireActiveCheckingAccount(accountSnapshot, "Tài khoản nguồn");
+                requireOwner(accountSnapshot, senderUid);
+
+                Long configuredFee = limitsSnapshot.getLong("interbankFee");
+
+                if (configuredFee == null || configuredFee.longValue() != fee) {
+                    throw rejection(
+                            "Phí chuyển khoản đã thay đổi. Vui lòng kiểm tra lại"
+                    );
+                }
+
+                long balance = readLong(accountSnapshot, "balance");
+
+                String todayKey = DateTimeUtil.getTodayKey();
+
+                long spentToday = TransactionValidator.resolveSpentToday(
+                        accountSnapshot.getString("dailySpentDate"),
+                        accountSnapshot.getLong("dailySpentAmount"),
+                        todayKey
+                );
+
+                String debitError = TransactionValidator.validateDebit(
+                        balance,
+                        amount,
+                        fee,
+                        readSingleLimit(limitsSnapshot),
+                        readDailyLimit(limitsSnapshot),
+                        spentToday
+                );
+
+                if (debitError != null) {
+                    throw rejection(debitError);
+                }
+
+                long balanceAfter = balance - totalAmount;
+
+                // 3. CẬP NHẬT SỐ DƯ
+                Map<String, Object> accountUpdates =
+                        new HashMap<String, Object>();
+
+                accountUpdates.put("balance", Long.valueOf(balanceAfter));
+                accountUpdates.put("dailySpentDate", todayKey);
+                accountUpdates.put(
+                        "dailySpentAmount",
+                        Long.valueOf(spentToday + totalAmount)
+                );
+
+                transaction.update(fromReference, accountUpdates);
+
+                // 4. GHI LỊCH SỬ GIAO DỊCH
+                Map<String, Object> transactionData = buildRecordData(
+                        referenceCode,
+                        senderUid,
+                        fromAccountNumber,
+                        TransactionRecord.TYPE_INTERBANK_OUT,
+                        TransactionRecord.DIRECTION_DEBIT,
+                        amount,
+                        balanceAfter,
+                        description,
+                        toAccountNumber,
+                        interbankReference.getId()
+                );
+
+                transactionData.put("fee", Long.valueOf(fee));
+                transactionData.put("counterpartyName", toAccountName);
+                transactionData.put("counterpartyBankCode", toBankCode);
+
+                transaction.set(transactionReference, transactionData);
+
+                // 5. GHI BẢN GHI CHUYỂN TIỀN LIÊN NGÂN HÀNG
+                Map<String, Object> interbankData =
+                        new HashMap<String, Object>();
+
+                interbankData.put("ownerUid", senderUid);
+                interbankData.put("fromAccountNumber", fromAccountNumber);
+                interbankData.put("toBankCode", toBankCode);
+                interbankData.put("toAccountNumber", toAccountNumber);
+                interbankData.put("toAccountName", toAccountName);
+                interbankData.put("amount", Long.valueOf(amount));
+                interbankData.put("fee", Long.valueOf(fee));
+                interbankData.put("status", "completed");
+                interbankData.put("transactionId", transactionReference.getId());
+                interbankData.put("createdAt", FieldValue.serverTimestamp());
+
+                if (description != null && !description.trim().isEmpty()) {
+                    interbankData.put("description", description.trim());
+                }
+
+                transaction.set(interbankReference, interbankData);
+
+                return Long.valueOf(balanceAfter);
+            }
+        }).addOnSuccessListener(new OnSuccessListener<Long>() {
+            @Override
+            public void onSuccess(Long balanceAfter) {
+                callback.onSuccess(
+                        referenceCode,
+                        balanceAfter.longValue()
+                );
+            }
+        }).addOnFailureListener(new OnFailureListener() {
+            @Override
+            public void onFailure(@NonNull Exception exception) {
+                callback.onError(translateError(exception));
+            }
+        });
     }
 }

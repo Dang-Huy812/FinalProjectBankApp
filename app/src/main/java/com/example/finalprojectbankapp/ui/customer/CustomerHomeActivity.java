@@ -30,6 +30,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
     private TextView textViewTotalDebt;
     private TextView textViewError;
     private TextView textViewEmpty;
+    private MaterialButton buttonOpenInterbank;
 
     private ProgressBar progressBarHome;
     private RecyclerView recyclerViewAccounts;
@@ -115,6 +116,18 @@ public class CustomerHomeActivity extends AppCompatActivity {
                 startActivity(intent);
             }
         });
+
+        buttonOpenInterbank.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                Intent intent = new Intent(
+                        CustomerHomeActivity.this,
+                        InterbankActivity.class
+                );
+
+                startActivity(intent);
+            }
+        });
     }
 
     private void findViews() {
@@ -123,7 +136,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
         textViewTotalDebt = findViewById(R.id.textViewTotalDebt);
         textViewError = findViewById(R.id.textViewError);
         textViewEmpty = findViewById(R.id.textViewEmpty);
-
+        buttonOpenInterbank = findViewById(R.id.buttonOpenInterbank);
         progressBarHome = findViewById(R.id.progressBarHome);
         recyclerViewAccounts = findViewById(R.id.recyclerViewAccounts);
 
