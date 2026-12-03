@@ -28,7 +28,10 @@ import com.example.finalprojectbankapp.ui.common.FaceCaptureActivity;
 import com.example.finalprojectbankapp.ui.common.ScreenNavigator;
 import com.example.finalprojectbankapp.util.FaceImageProcessor;
 import com.example.finalprojectbankapp.util.Resource;
+import com.example.finalprojectbankapp.util.FaceEmbedder;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.io.File;
 import java.io.IOException;
 
@@ -56,6 +59,7 @@ public class KycRegisterActivity extends AppCompatActivity {
 
     // Ảnh vừa chụp, đang chờ Officer bấm Lưu.
     private String pendingImageBase64;
+    private List<Double> pendingEmbedding;
 
     private ActivityResultLauncher<Intent> captureLauncher;
 
@@ -174,7 +178,8 @@ public class KycRegisterActivity extends AppCompatActivity {
                 kycViewModel.saveFace(
                         customerUid,
                         oldKycStatus,
-                        pendingImageBase64
+                        pendingImageBase64,
+                        pendingEmbedding
                 );
             }
         });
@@ -208,9 +213,8 @@ public class KycRegisterActivity extends AppCompatActivity {
                 return;
             }
 
-            pendingImageBase64 = Base64.encodeToString(
-                    jpegBytes, Base64.NO_WRAP
-            );
+            pendingImageBase64 = Base64.encodeToString(jpegBytes, Base64.NO_WRAP);
+                    pendingEmbedding = computeEmbedding(bitmap);
 
             imageViewKycFace.setImageBitmap(bitmap);
             textViewKycImageCaption.setText(
@@ -284,6 +288,7 @@ public class KycRegisterActivity extends AppCompatActivity {
 
         // Lưu thành công.
         pendingImageBase64 = null;
+        pendingEmbedding = null;
         oldKycStatus = User.KYC_VERIFIED;
         buttonKycSave.setEnabled(false);
 
@@ -298,6 +303,29 @@ public class KycRegisterActivity extends AppCompatActivity {
         textViewKycError.setVisibility(View.GONE);
 
         kycViewModel.loadFace(customerUid);
+    }
+
+    // Tính vector đặc trưng; nếu lỗi thì trả về danh sách rỗng (lúc quét mặt sẽ tính lại từ ảnh).
+    private List<Double> computeEmbedding(Bitmap bitmap) {
+        List<Double> embeddingList = new ArrayList<Double>();
+        FaceEmbedder embedder = null;
+
+        try {
+            embedder = new FaceEmbedder(this);
+            float[] vector = embedder.embed(bitmap);
+
+            for (int index = 0; index < vector.length; index++) {
+                embeddingList.add(Double.valueOf(vector[index]));
+            }
+        } catch (Exception exception) {
+            embeddingList.clear();
+        } finally {
+            if (embedder != null) {
+                embedder.close();
+            }
+        }
+
+        return embeddingList;
     }
 
     @Override

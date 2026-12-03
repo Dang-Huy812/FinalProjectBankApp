@@ -78,13 +78,20 @@ public class KycRepository {
             final String customerUid,
             String oldKycStatus,
             String imageBase64,
+            List<Double> embedding,
             String officerUid,
             final SaveFaceCallback callback) {
 
         Map<String, Object> faceData = new HashMap<String, Object>();
         faceData.put("imageBase64", imageBase64);
-        faceData.put("embedding", new ArrayList<Double>());
-        faceData.put("embeddingModel", FaceTemplate.EMBEDDING_MODEL_PENDING);
+        if (embedding != null && embedding.size() == 192) {
+            faceData.put("embedding", embedding);
+            faceData.put("embeddingModel",
+                    FaceTemplate.EMBEDDING_MODEL_MOBILEFACENET);
+        } else {
+            faceData.put("embedding", new ArrayList<Double>());
+            faceData.put("embeddingModel", FaceTemplate.EMBEDDING_MODEL_PENDING);
+        }
         faceData.put("capturedBy", officerUid);
         faceData.put("capturedAt", FieldValue.serverTimestamp());
 

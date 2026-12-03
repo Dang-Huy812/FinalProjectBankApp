@@ -13,6 +13,9 @@ import com.example.finalprojectbankapp.data.repository.TransactionRepository;
 import com.example.finalprojectbankapp.util.MoneyFormatter;
 import com.example.finalprojectbankapp.util.Resource;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.example.finalprojectbankapp.data.model.FaceTemplate;
+import com.example.finalprojectbankapp.data.repository.ConfigRepository;
+import com.example.finalprojectbankapp.data.repository.KycRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +28,14 @@ public class TransferViewModel extends ViewModel {
     private final AuthRepository authRepository = new AuthRepository();
     private final AccountRepository accountRepository = new AccountRepository();
     private final TransactionRepository transactionRepository = new TransactionRepository();
+    private final ConfigRepository configRepository = new ConfigRepository();
+    private final KycRepository kycRepository = new KycRepository();
+
+    private final MutableLiveData<Resource<Boolean>> faceRequirementResult =
+            new MutableLiveData<Resource<Boolean>>();
+
+    private boolean faceRequired;
+    private boolean faceVerified;
 
     private final MutableLiveData<Resource<List<Account>>> checkingAccountsResult =
             new MutableLiveData<Resource<List<Account>>>();
@@ -164,6 +175,71 @@ public class TransferViewModel extends ViewModel {
                 });
     }
 
+    public LiveData<Resource<Boolean>> getFaceRequirementResult() {
+        return faceRequirementResult;
+    }
+
+    // Kiểm tra giao dịch có cần quét mặt không. Dữ liệu trả về: true = cần quét mặt.
+    public void checkFaceRequirement(final long amount) {
+        faceRequired = false;
+        faceVerified = false;
+
+        final String uid = authRepository.getCurrentUserId();
+
+        if (uid == null) {
+            faceRequirementResult.setValue(Resource.<Boolean>error(
+                    "Phiên đăng nhập đã hết, vui lòng đăng nhập lại"));
+            return;
+        }
+
+        faceRequirementResult.setValue(Resource.<Boolean>loading());
+
+        configRepository.getFaceThreshold(new ConfigRepository.LongCallback() {
+            @Override
+            public void onSuccess(long threshold) {
+                if (amount < threshold) {
+                    faceRequired = false;
+                    faceRequirementResult.setValue(Resource.success(Boolean.FALSE));
+                    return;
+                }
+
+                checkCustomerHasFace(uid, threshold);
+            }
+
+            @Override
+            public void onError(String message) {
+                faceRequirementResult.setValue(Resource.<Boolean>error(message));
+            }
+        });
+    }
+
+    private void checkCustomerHasFace(String uid, final long threshold) {
+        kycRepository.loadFace(uid, new KycRepository.FaceCallback() {
+            @Override
+            public void onSuccess(FaceTemplate faceTemplate) {
+                if (faceTemplate == null || faceTemplate.getImageBase64() == null) {
+                    faceRequirementResult.setValue(Resource.<Boolean>error(
+                            "Giao dịch từ " + MoneyFormatter.formatVnd(threshold)
+                                    + " cần xác thực khuôn mặt, nhưng bạn chưa đăng ký eKYC."
+                                    + " Vui lòng đến quầy gặp nhân viên ngân hàng."));
+                    return;
+                }
+
+                faceRequired = true;
+                faceRequirementResult.setValue(Resource.success(Boolean.TRUE));
+            }
+
+            @Override
+            public void onError(String message) {
+                faceRequirementResult.setValue(Resource.<Boolean>error(message));
+            }
+        });
+    }
+
+    public void markFaceVerified() {
+        faceVerified = true;
+    }
+
     // Ghi nhớ giao dịch và trả về mã tham chiếu để gửi sang màn OTP.
     public String prepare(String fromAccountNumber,
                           String toAccountNumber,
@@ -198,6 +274,13 @@ public class TransferViewModel extends ViewModel {
             return;
         }
 
+        // Giao dịch giá trị cao bắt buộc đã qua quét mặt, không có đường tắt.
+        if (faceRequired && !faceVerified) {
+            commitResult.setValue(Resource.<TransactionReceipt>error(
+                    "Giao dịch giá trị cao chưa được xác thực khuôn mặt"));
+            return;
+        }
+
         final String fromAccountNumber = pendingFromAccountNumber;
         final String toAccountNumber = pendingToAccountNumber;
         final long amount = pendingAmount;
@@ -205,6 +288,8 @@ public class TransferViewModel extends ViewModel {
 
         // Mỗi mã OTP chỉ được dùng cho một lần commit.
         pendingTxRef = null;
+        faceRequired = false;
+        faceVerified = false;
         isCommitting = true;
         commitResult.setValue(Resource.<TransactionReceipt>loading());
 

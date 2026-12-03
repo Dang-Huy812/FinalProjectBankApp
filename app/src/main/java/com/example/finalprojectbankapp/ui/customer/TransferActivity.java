@@ -29,6 +29,7 @@ import com.example.finalprojectbankapp.util.Resource;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.example.finalprojectbankapp.ui.common.FaceVerifyActivity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,9 @@ public class TransferActivity extends AppCompatActivity {
 
     private TransferViewModel transferViewModel;
     private ActivityResultLauncher<Intent> otpLauncher;
+    private ActivityResultLauncher<Intent> faceLauncher;
+    private boolean isWaitingForFaceCheck;
+    private String pendingReceiverMaskedName;
 
     private List<Account> checkingAccounts = new ArrayList<Account>();
 
@@ -83,9 +87,20 @@ public class TransferActivity extends AppCompatActivity {
                 }
         );
 
+        faceLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                new ActivityResultCallback<ActivityResult>() {
+                    @Override
+                    public void onActivityResult(ActivityResult result) {
+                        handleFaceResult(result);
+                    }
+                }
+        );
+
         observeAccounts();
         observeReceiver();
         observeCommit();
+        observeFaceRequirement();
         transferViewModel.startObserving();
 
         buttonContinue.setOnClickListener(new View.OnClickListener() {
@@ -301,10 +316,69 @@ public class TransferActivity extends AppCompatActivity {
                 .setPositiveButton("Xác nhận", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        startOtp(receiverMaskedName);
+                        startSecurityChecks(receiverMaskedName);
                     }
                 })
                 .show();
+    }
+
+    private void observeFaceRequirement() {
+        transferViewModel.getFaceRequirementResult().observe(this,
+                new Observer<Resource<Boolean>>() {
+                    @Override
+                    public void onChanged(Resource<Boolean> resource) {
+                        showFaceRequirementResult(resource);
+                    }
+                });
+    }
+
+    // Sau khi khách xác nhận: kiểm tra có cần quét mặt không rồi mới sang OTP.
+    private void startSecurityChecks(String receiverMaskedName) {
+        pendingReceiverMaskedName = receiverMaskedName;
+        isWaitingForFaceCheck = true;
+        transferViewModel.checkFaceRequirement(pendingAmount);
+    }
+
+    private void showFaceRequirementResult(Resource<Boolean> resource) {
+        if (resource == null || !isWaitingForFaceCheck) {
+            return;
+        }
+
+        Resource.State state = resource.getState();
+
+        if (state == Resource.State.LOADING) {
+            progressBarTransfer.setVisibility(View.VISIBLE);
+            buttonContinue.setEnabled(false);
+            return;
+        }
+
+        progressBarTransfer.setVisibility(View.GONE);
+        buttonContinue.setEnabled(true);
+        isWaitingForFaceCheck = false;
+
+        if (state == Resource.State.ERROR) {
+            showError(resource.getMessage());
+            return;
+        }
+
+        Boolean faceRequired = resource.getData();
+
+        if (faceRequired != null && faceRequired.booleanValue()) {
+            Intent faceIntent = new Intent(this, FaceVerifyActivity.class);
+            faceLauncher.launch(faceIntent);
+        } else {
+            startOtp(pendingReceiverMaskedName);
+        }
+    }
+
+    private void handleFaceResult(ActivityResult result) {
+        if (result.getResultCode() != RESULT_OK) {
+            showError("Giao dịch đã bị huỷ vì chưa xác thực khuôn mặt");
+            return;
+        }
+
+        transferViewModel.markFaceVerified();
+        startOtp(pendingReceiverMaskedName);
     }
 
     private void startOtp(String receiverMaskedName) {

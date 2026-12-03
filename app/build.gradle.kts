@@ -50,4 +50,6 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     // ML Kit Face Detection
     implementation("com.google.mlkit:face-detection:16.1.7")
+    // TensorFlow Lite (so khớp khuôn mặt)
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 }

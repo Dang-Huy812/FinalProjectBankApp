@@ -7,6 +7,7 @@ import java.util.List;
 public class FaceTemplate {
 
     public static final String EMBEDDING_MODEL_PENDING = "pending";
+    public static final String EMBEDDING_MODEL_MOBILEFACENET = "mobilefacenet";
 
     private String imageBase64;
     private List<Double> embedding;

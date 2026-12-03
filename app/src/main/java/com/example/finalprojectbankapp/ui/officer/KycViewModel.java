@@ -9,6 +9,8 @@ import com.example.finalprojectbankapp.data.repository.AuthRepository;
 import com.example.finalprojectbankapp.data.repository.KycRepository;
 import com.example.finalprojectbankapp.util.Resource;
 
+import java.util.List;
+
 public class KycViewModel extends ViewModel {
 
     private final KycRepository kycRepository = new KycRepository();
@@ -50,10 +52,7 @@ public class KycViewModel extends ViewModel {
         );
     }
 
-    public void saveFace(
-            String customerUid,
-            String oldKycStatus,
-            String imageBase64) {
+    public void saveFace(String customerUid, String oldKycStatus, String imageBase64, List<Double> embedding) {
 
         String officerUid = authRepository.getCurrentUserId();
 
@@ -77,6 +76,7 @@ public class KycViewModel extends ViewModel {
                 customerUid,
                 oldKycStatus,
                 imageBase64,
+                embedding,
                 officerUid,
                 new KycRepository.SaveFaceCallback() {
                     @Override
