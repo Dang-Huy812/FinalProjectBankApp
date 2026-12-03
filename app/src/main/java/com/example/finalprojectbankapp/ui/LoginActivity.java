@@ -5,14 +5,17 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.finalprojectbankapp.R;
+import com.example.finalprojectbankapp.repository.AuthRepository;
 
 public class LoginActivity extends AppCompatActivity {
     private EditText editTextEmail, editTextPassword;
     private Button btnLogin;
+    private AuthRepository authRepository;
 
     @Override
     protected void onCreate(Bundle savInstanceState) {
@@ -22,6 +25,7 @@ public class LoginActivity extends AppCompatActivity {
         editTextPassword = findViewById(R.id.editTextPassword);
         editTextEmail = findViewById(R.id.editTextEmail);
         btnLogin = findViewById(R.id.buttonLogin);
+        authRepository = new AuthRepository();
 
         btnLogin.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -52,7 +56,20 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        openMainScreen();
+        btnLogin.setEnabled(false);
+
+        authRepository.signIn(getEmail(), getPassword(), new AuthRepository.LoginCallback() {
+            @Override
+            public void onSuccess() {
+                openMainScreen();
+            }
+
+            @Override
+            public void onError(String message) {
+                btnLogin.setEnabled(true);
+                Toast.makeText(LoginActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void openMainScreen() {
