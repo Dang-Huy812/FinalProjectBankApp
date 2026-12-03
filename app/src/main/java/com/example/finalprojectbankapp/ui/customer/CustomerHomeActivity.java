@@ -1,3 +1,4 @@
+
 package com.example.finalprojectbankapp.ui.customer;
 
 import android.os.Bundle;
@@ -29,13 +30,17 @@ public class CustomerHomeActivity extends AppCompatActivity {
     private TextView textViewTotalDebt;
     private TextView textViewError;
     private TextView textViewEmpty;
+
     private ProgressBar progressBarHome;
     private RecyclerView recyclerViewAccounts;
+
     private MaterialButton buttonLogout;
     private MaterialButton buttonOpenProfile;
     private MaterialButton buttonOpenTransfer;
+    private MaterialButton buttonOpenHistory;
 
     private AccountAdapter accountAdapter;
+
     private SessionViewModel sessionViewModel;
     private HomeViewModel homeViewModel;
 
@@ -46,17 +51,25 @@ public class CustomerHomeActivity extends AppCompatActivity {
 
         findViews();
 
-        sessionViewModel = new ViewModelProvider(this).get(SessionViewModel.class);
-        homeViewModel = new ViewModelProvider(this).get(HomeViewModel.class);
+        sessionViewModel = new ViewModelProvider(this)
+                .get(SessionViewModel.class);
 
-        String userEmail = getIntent().getStringExtra(ScreenNavigator.EXTRA_USER_EMAIL);
+        homeViewModel = new ViewModelProvider(this)
+                .get(HomeViewModel.class);
+
+        String userEmail = getIntent().getStringExtra(
+                ScreenNavigator.EXTRA_USER_EMAIL
+        );
+
         if (userEmail == null) {
             userEmail = "";
         }
+
         textViewUserEmail.setText("Xin chào, " + userEmail);
 
         setupRecyclerView();
         observeAccounts();
+
         homeViewModel.startObserving();
 
         buttonLogout.setOnClickListener(new View.OnClickListener() {
@@ -74,6 +87,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
                         CustomerHomeActivity.this,
                         TransferActivity.class
                 );
+
                 startActivity(intent);
             }
         });
@@ -85,6 +99,19 @@ public class CustomerHomeActivity extends AppCompatActivity {
                         CustomerHomeActivity.this,
                         ProfileActivity.class
                 );
+
+                startActivity(intent);
+            }
+        });
+
+        buttonOpenHistory.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                Intent intent = new Intent(
+                        CustomerHomeActivity.this,
+                        TransactionHistoryActivity.class
+                );
+
                 startActivity(intent);
             }
         });
@@ -96,32 +123,46 @@ public class CustomerHomeActivity extends AppCompatActivity {
         textViewTotalDebt = findViewById(R.id.textViewTotalDebt);
         textViewError = findViewById(R.id.textViewError);
         textViewEmpty = findViewById(R.id.textViewEmpty);
+
         progressBarHome = findViewById(R.id.progressBarHome);
+        recyclerViewAccounts = findViewById(R.id.recyclerViewAccounts);
+
+        buttonLogout = findViewById(R.id.buttonLogout);
         buttonOpenProfile = findViewById(R.id.buttonOpenProfile);
         buttonOpenTransfer = findViewById(R.id.buttonOpenTransfer);
-        recyclerViewAccounts = findViewById(R.id.recyclerViewAccounts);
-        buttonLogout = findViewById(R.id.buttonLogout);
+        buttonOpenHistory = findViewById(R.id.buttonOpenHistory);
     }
 
     private void setupRecyclerView() {
-        accountAdapter = new AccountAdapter(new AccountAdapter.OnAccountClickListener() {
-            @Override
-            public void onAccountClick(Account account) {
-                ScreenNavigator.openAccountDetailScreen(
-                        CustomerHomeActivity.this, account.getAccountNumber());
-            }
-        });
-        recyclerViewAccounts.setLayoutManager(new LinearLayoutManager(this));
+        accountAdapter = new AccountAdapter(
+                new AccountAdapter.OnAccountClickListener() {
+                    @Override
+                    public void onAccountClick(Account account) {
+                        ScreenNavigator.openAccountDetailScreen(
+                                CustomerHomeActivity.this,
+                                account.getAccountNumber()
+                        );
+                    }
+                }
+        );
+
+        recyclerViewAccounts.setLayoutManager(
+                new LinearLayoutManager(this)
+        );
+
         recyclerViewAccounts.setAdapter(accountAdapter);
     }
 
     private void observeAccounts() {
-        homeViewModel.getAccountsResult().observe(this, new Observer<Resource<List<Account>>>() {
-            @Override
-            public void onChanged(Resource<List<Account>> resource) {
-                showAccountsResult(resource);
-            }
-        });
+        homeViewModel.getAccountsResult().observe(
+                this,
+                new Observer<Resource<List<Account>>>() {
+                    @Override
+                    public void onChanged(Resource<List<Account>> resource) {
+                        showAccountsResult(resource);
+                    }
+                }
+        );
     }
 
     private void showAccountsResult(Resource<List<Account>> resource) {
@@ -148,6 +189,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
         textViewError.setVisibility(View.GONE);
 
         List<Account> accounts = resource.getData();
+
         accountAdapter.setAccounts(accounts);
 
         if (accounts.isEmpty()) {
@@ -157,11 +199,18 @@ public class CustomerHomeActivity extends AppCompatActivity {
         }
 
         long totalAssets = HomeViewModel.calculateTotalAssets(accounts);
-        textViewTotalAssets.setText(MoneyFormatter.formatVnd(totalAssets));
+
+        textViewTotalAssets.setText(
+                MoneyFormatter.formatVnd(totalAssets)
+        );
 
         long totalDebt = HomeViewModel.calculateTotalDebt(accounts);
+
         if (totalDebt > 0) {
-            textViewTotalDebt.setText("Dư nợ vay: " + MoneyFormatter.formatVnd(totalDebt));
+            textViewTotalDebt.setText(
+                    "Dư nợ vay: " + MoneyFormatter.formatVnd(totalDebt)
+            );
+
             textViewTotalDebt.setVisibility(View.VISIBLE);
         } else {
             textViewTotalDebt.setVisibility(View.GONE);

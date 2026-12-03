@@ -69,5 +69,9 @@
             android:name=".ui.customer.ReceiptActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.customer.TransactionHistoryActivity"
+            android:exported="false" />
+
     </application>
 </manifest>
