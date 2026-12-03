@@ -22,6 +22,9 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.QuerySnapshot;
+import com.example.finalprojectbankapp.data.model.Account;
+import com.example.finalprojectbankapp.data.model.CustomerListItem;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -290,5 +293,362 @@ public class CustomerRepository {
             }
         }
         return "Lỗi dữ liệu: " + exception.getMessage();
+    }
+
+    public interface CustomerManagementCallback {
+        void onSuccess(List<CustomerListItem> customers);
+
+        void onError(String message);
+    }
+
+    public interface CustomerDetailCallback {
+        void onSuccess(User customer, List<Account> accounts);
+
+        void onError(String message);
+    }
+
+    public interface CustomerActionCallback {
+        void onSuccess();
+
+        void onError(String message);
+    }
+
+    public void getAllCustomers(final CustomerManagementCallback callback) {
+        firebaseFirestore.collection(COLLECTION_USERS)
+                .whereEqualTo("role", User.ROLE_CUSTOMER)
+                .get()
+                .addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+                    @Override
+                    public void onSuccess(QuerySnapshot userSnapshots) {
+                        final List<User> customers = new ArrayList<User>();
+
+                        for (DocumentSnapshot document : userSnapshots.getDocuments()) {
+                            User customer = document.toObject(User.class);
+
+                            if (customer != null) {
+                                customer.setUid(document.getId());
+                                customers.add(customer);
+                            }
+                        }
+
+                        firebaseFirestore.collection("accounts")
+                                .get()
+                                .addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+                                    @Override
+                                    public void onSuccess(QuerySnapshot accountSnapshots) {
+                                        List<CustomerListItem> result =
+                                                new ArrayList<CustomerListItem>();
+
+                                        for (User customer : customers) {
+                                            List<String> accountNumbers =
+                                                    new ArrayList<String>();
+
+                                            for (DocumentSnapshot accountDocument
+                                                    : accountSnapshots.getDocuments()) {
+                                                String ownerUid =
+                                                        accountDocument.getString("ownerUid");
+
+                                                if (customer.getUid().equals(ownerUid)) {
+                                                    accountNumbers.add(accountDocument.getId());
+                                                }
+                                            }
+
+                                            result.add(new CustomerListItem(
+                                                    customer,
+                                                    accountNumbers
+                                            ));
+                                        }
+
+                                        Collections.sort(result,
+                                                new Comparator<CustomerListItem>() {
+                                                    @Override
+                                                    public int compare(
+                                                            CustomerListItem first,
+                                                            CustomerListItem second) {
+                                                        String firstName =
+                                                                first.getCustomer().getFullName();
+                                                        String secondName =
+                                                                second.getCustomer().getFullName();
+
+                                                        if (firstName == null) {
+                                                            firstName = "";
+                                                        }
+
+                                                        if (secondName == null) {
+                                                            secondName = "";
+                                                        }
+
+                                                        return firstName.compareToIgnoreCase(
+                                                                secondName
+                                                        );
+                                                    }
+                                                });
+
+                                        callback.onSuccess(result);
+                                    }
+                                })
+                                .addOnFailureListener(new OnFailureListener() {
+                                    @Override
+                                    public void onFailure(@NonNull Exception exception) {
+                                        callback.onError(
+                                                translateFirestoreError(exception)
+                                        );
+                                    }
+                                });
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception exception) {
+                        callback.onError(translateFirestoreError(exception));
+                    }
+                });
+    }
+
+    public void getCustomerDetail(
+            final String customerUid,
+            final CustomerDetailCallback callback) {
+
+        firebaseFirestore.collection(COLLECTION_USERS)
+                .document(customerUid)
+                .get()
+                .addOnSuccessListener(new OnSuccessListener<DocumentSnapshot>() {
+                    @Override
+                    public void onSuccess(DocumentSnapshot userSnapshot) {
+                        if (!userSnapshot.exists()) {
+                            callback.onError("Không tìm thấy khách hàng");
+                            return;
+                        }
+
+                        final User customer = userSnapshot.toObject(User.class);
+
+                        if (customer == null
+                                || !User.ROLE_CUSTOMER.equals(customer.getRole())) {
+                            callback.onError("Dữ liệu khách hàng không hợp lệ");
+                            return;
+                        }
+
+                        customer.setUid(userSnapshot.getId());
+
+                        firebaseFirestore.collection("accounts")
+                                .whereEqualTo("ownerUid", customerUid)
+                                .get()
+                                .addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+                                    @Override
+                                    public void onSuccess(QuerySnapshot accountSnapshots) {
+                                        List<Account> accounts =
+                                                new ArrayList<Account>();
+
+                                        for (DocumentSnapshot document
+                                                : accountSnapshots.getDocuments()) {
+                                            Account account =
+                                                    document.toObject(Account.class);
+
+                                            if (account != null) {
+                                                account.setAccountNumber(document.getId());
+                                                accounts.add(account);
+                                            }
+                                        }
+
+                                        callback.onSuccess(customer, accounts);
+                                    }
+                                })
+                                .addOnFailureListener(new OnFailureListener() {
+                                    @Override
+                                    public void onFailure(@NonNull Exception exception) {
+                                        callback.onError(
+                                                translateFirestoreError(exception)
+                                        );
+                                    }
+                                });
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception exception) {
+                        callback.onError(translateFirestoreError(exception));
+                    }
+                });
+    }
+
+    public void updateCustomer(
+            final User oldCustomer,
+            final String fullName,
+            final String phone,
+            final String contactEmail,
+            final String address,
+            final Timestamp dateOfBirth,
+            final String officerUid,
+            final CustomerActionCallback callback) {
+
+        firebaseFirestore.collection(COLLECTION_USERS)
+                .whereEqualTo(FIELD_PHONE, phone)
+                .get()
+                .addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+                    @Override
+                    public void onSuccess(QuerySnapshot phoneSnapshots) {
+                        for (DocumentSnapshot document : phoneSnapshots.getDocuments()) {
+                            if (!document.getId().equals(oldCustomer.getUid())) {
+                                callback.onError(
+                                        "Số điện thoại đã được khách hàng khác sử dụng"
+                                );
+                                return;
+                            }
+                        }
+
+                        Map<String, Object> updates = new HashMap<String, Object>();
+                        List<Map<String, Object>> changes =
+                                new ArrayList<Map<String, Object>>();
+
+                        addChange(changes, "fullName",
+                                oldCustomer.getFullName(), fullName);
+                        addChange(changes, "phone",
+                                oldCustomer.getPhone(), phone);
+                        addChange(changes, "contactEmail",
+                                oldCustomer.getContactEmail(), contactEmail);
+                        addChange(changes, "address",
+                                oldCustomer.getAddress(), address);
+                        addChange(changes, "dateOfBirth",
+                                oldCustomer.getDateOfBirth(), dateOfBirth);
+
+                        updates.put("fullName", fullName);
+                        updates.put("phone", phone);
+                        updates.put("contactEmail", contactEmail);
+                        updates.put("address", address);
+                        updates.put("dateOfBirth", dateOfBirth);
+                        updates.put("updatedAt", FieldValue.serverTimestamp());
+
+                        if (changes.isEmpty()) {
+                            callback.onSuccess();
+                            return;
+                        }
+
+                        WriteBatch batch = firebaseFirestore.batch();
+
+                        batch.update(
+                                firebaseFirestore.collection(COLLECTION_USERS)
+                                        .document(oldCustomer.getUid()),
+                                updates
+                        );
+
+                        Map<String, Object> auditLog = new HashMap<String, Object>();
+                        auditLog.put("actorUid", officerUid);
+                        auditLog.put("actorRole", User.ROLE_OFFICER);
+                        auditLog.put("action", "UPDATE_CUSTOMER");
+                        auditLog.put("targetType", "user");
+                        auditLog.put("targetId", oldCustomer.getUid());
+                        auditLog.put("changes", changes);
+                        auditLog.put("createdAt", FieldValue.serverTimestamp());
+
+                        batch.set(
+                                firebaseFirestore.collection("audit_logs").document(),
+                                auditLog
+                        );
+
+                        batch.commit()
+                                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                                    @Override
+                                    public void onSuccess(Void unused) {
+                                        callback.onSuccess();
+                                    }
+                                })
+                                .addOnFailureListener(new OnFailureListener() {
+                                    @Override
+                                    public void onFailure(@NonNull Exception exception) {
+                                        callback.onError(
+                                                translateFirestoreError(exception)
+                                        );
+                                    }
+                                });
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception exception) {
+                        callback.onError(translateFirestoreError(exception));
+                    }
+                });
+    }
+
+    public void updateCustomerStatus(
+            final User customer,
+            final String officerUid,
+            final CustomerActionCallback callback) {
+
+        final String newStatus;
+
+        if (User.STATUS_ACTIVE.equals(customer.getStatus())) {
+            newStatus = User.STATUS_LOCKED;
+        } else {
+            newStatus = User.STATUS_ACTIVE;
+        }
+
+        Map<String, Object> updates = new HashMap<String, Object>();
+        updates.put("status", newStatus);
+        updates.put("updatedAt", FieldValue.serverTimestamp());
+
+        List<Map<String, Object>> changes =
+                new ArrayList<Map<String, Object>>();
+
+        addChange(changes, "status", customer.getStatus(), newStatus);
+
+        Map<String, Object> auditLog = new HashMap<String, Object>();
+        auditLog.put("actorUid", officerUid);
+        auditLog.put("actorRole", User.ROLE_OFFICER);
+        auditLog.put("action", User.STATUS_LOCKED.equals(newStatus)
+                ? "LOCK_CUSTOMER" : "UNLOCK_CUSTOMER");
+        auditLog.put("targetType", "user");
+        auditLog.put("targetId", customer.getUid());
+        auditLog.put("changes", changes);
+        auditLog.put("createdAt", FieldValue.serverTimestamp());
+
+        WriteBatch batch = firebaseFirestore.batch();
+
+        batch.update(
+                firebaseFirestore.collection(COLLECTION_USERS)
+                        .document(customer.getUid()),
+                updates
+        );
+
+        batch.set(
+                firebaseFirestore.collection("audit_logs").document(),
+                auditLog
+        );
+
+        batch.commit()
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                    @Override
+                    public void onSuccess(Void unused) {
+                        callback.onSuccess();
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception exception) {
+                        callback.onError(translateFirestoreError(exception));
+                    }
+                });
+    }
+
+    private void addChange(
+            List<Map<String, Object>> changes,
+            String field,
+            Object oldValue,
+            Object newValue) {
+
+        if (oldValue == null && newValue == null) {
+            return;
+        }
+
+        if (oldValue != null && oldValue.equals(newValue)) {
+            return;
+        }
+
+        Map<String, Object> change = new HashMap<String, Object>();
+        change.put("field", field);
+        change.put("oldValue", oldValue);
+        change.put("newValue", newValue);
+
+        changes.add(change);
     }
 }

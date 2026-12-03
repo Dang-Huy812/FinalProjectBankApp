@@ -54,6 +54,14 @@
             android:textSize="30sp"
             android:textStyle="bold" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonToggleFrequency"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Xem theo chu kỳ 2 tuần"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/textViewExtra"
             android:layout_width="match_parent"

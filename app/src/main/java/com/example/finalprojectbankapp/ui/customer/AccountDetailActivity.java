@@ -33,15 +33,25 @@ public class AccountDetailActivity extends AppCompatActivity {
     private TextView textViewError;
     private ProgressBar progressBarDetail;
     private MaterialButton buttonCopyAccountNumber;
+    private MaterialButton buttonToggleFrequency;
 
     private AccountDetailViewModel accountDetailViewModel;
+    private MortgageDetailViewModel mortgageDetailViewModel;
+
     private String accountNumber;
+    private Account currentAccount;
+
+    private boolean isBiweeklySelected;
+    private boolean hasSelectedFrequency;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        accountNumber = getIntent().getStringExtra(ScreenNavigator.EXTRA_ACCOUNT_NUMBER);
+        accountNumber = getIntent().getStringExtra(
+                ScreenNavigator.EXTRA_ACCOUNT_NUMBER
+        );
+
         if (accountNumber == null) {
             finish();
             return;
@@ -49,6 +59,7 @@ public class AccountDetailActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_account_detail);
         setTitle("Chi tiết tài khoản");
+
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(true);
@@ -56,16 +67,37 @@ public class AccountDetailActivity extends AppCompatActivity {
 
         findViews();
 
-        accountDetailViewModel = new ViewModelProvider(this).get(AccountDetailViewModel.class);
+        accountDetailViewModel = new ViewModelProvider(this)
+                .get(AccountDetailViewModel.class);
+
+        mortgageDetailViewModel = new ViewModelProvider(this)
+                .get(MortgageDetailViewModel.class);
+
         observeAccount();
         accountDetailViewModel.startObserving(accountNumber);
 
-        buttonCopyAccountNumber.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                copyAccountNumber();
-            }
-        });
+        buttonCopyAccountNumber.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        copyAccountNumber();
+                    }
+                }
+        );
+
+        buttonToggleFrequency.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        isBiweeklySelected = !isBiweeklySelected;
+                        hasSelectedFrequency = true;
+
+                        if (currentAccount != null) {
+                            showMortgageDetails(currentAccount);
+                        }
+                    }
+                }
+        );
     }
 
     @Override
@@ -83,15 +115,19 @@ public class AccountDetailActivity extends AppCompatActivity {
         textViewError = findViewById(R.id.textViewError);
         progressBarDetail = findViewById(R.id.progressBarDetail);
         buttonCopyAccountNumber = findViewById(R.id.buttonCopyAccountNumber);
+        buttonToggleFrequency = findViewById(R.id.buttonToggleFrequency);
     }
 
     private void observeAccount() {
-        accountDetailViewModel.getAccountResult().observe(this, new Observer<Resource<Account>>() {
-            @Override
-            public void onChanged(Resource<Account> resource) {
-                showAccountResult(resource);
-            }
-        });
+        accountDetailViewModel.getAccountResult().observe(
+                this,
+                new Observer<Resource<Account>>() {
+                    @Override
+                    public void onChanged(Resource<Account> resource) {
+                        showAccountResult(resource);
+                    }
+                }
+        );
     }
 
     private void showAccountResult(Resource<Account> resource) {
@@ -116,17 +152,39 @@ public class AccountDetailActivity extends AppCompatActivity {
         }
 
         textViewError.setVisibility(View.GONE);
-        showAccount(resource.getData());
+
+        Account account = resource.getData();
+
+        if (account == null) {
+            textViewError.setText("Không có dữ liệu tài khoản");
+            textViewError.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        currentAccount = account;
+        showAccount(account);
     }
 
     private void showAccount(Account account) {
         String type = account.getType();
 
-        textViewTypeLabel.setText(AccountDisplayHelper.getTypeLabel(type));
-        textViewAccountNumber.setText("Số tài khoản: " + account.getAccountNumber());
-        textViewAmountLabel.setText(AccountDisplayHelper.getMainAmountLabel(type));
+        textViewTypeLabel.setText(
+                AccountDisplayHelper.getTypeLabel(type)
+        );
+
+        textViewAccountNumber.setText(
+                "Số tài khoản: " + account.getAccountNumber()
+        );
+
+        textViewAmountLabel.setText(
+                AccountDisplayHelper.getMainAmountLabel(type)
+        );
+
         textViewAmount.setText(
-                MoneyFormatter.formatVnd(AccountDisplayHelper.getMainAmount(account)));
+                MoneyFormatter.formatVnd(
+                        AccountDisplayHelper.getMainAmount(account)
+                )
+        );
 
         StringBuilder stringBuilder = new StringBuilder();
 
@@ -138,22 +196,133 @@ public class AccountDetailActivity extends AppCompatActivity {
 
         if (account.getCreatedAt() != null) {
             stringBuilder.append("Ngày mở: ")
-                    .append(DateTimeUtil.formatDate(account.getCreatedAt().toDate()))
+                    .append(DateTimeUtil.formatDate(
+                            account.getCreatedAt().toDate()
+                    ))
                     .append("\n");
         }
 
         if (Account.TYPE_CHECKING.equals(type)) {
-            long spentToday = 0L;
-            if (DateTimeUtil.isToday(account.getDailySpentDate())
-                    && account.getDailySpentAmount() != null) {
-                spentToday = account.getDailySpentAmount().longValue();
-            }
-            stringBuilder.append("Đã chi hôm nay: ")
-                    .append(MoneyFormatter.formatVnd(spentToday));
+            showCheckingDetails(account, stringBuilder);
         } else if (Account.TYPE_SAVING.equals(type)) {
-            stringBuilder.append("\n(Lãi suất và lãi hàng tháng sẽ hiển thị ở bước sau)");
+            buttonToggleFrequency.setVisibility(View.GONE);
+
+            stringBuilder.append(
+                    "\n(Lãi suất và lãi hàng tháng sẽ hiển thị ở bước sau)"
+            );
+
+            textViewExtra.setText(stringBuilder.toString());
         } else if (Account.TYPE_MORTGAGE.equals(type)) {
-            stringBuilder.append("\n(Số tiền phải trả mỗi kỳ sẽ hiển thị ở bước sau)");
+            showMortgageDetails(account);
+        } else {
+            buttonToggleFrequency.setVisibility(View.GONE);
+            textViewExtra.setText(stringBuilder.toString());
+        }
+    }
+
+    private void showCheckingDetails(
+            Account account,
+            StringBuilder stringBuilder
+    ) {
+        buttonToggleFrequency.setVisibility(View.GONE);
+
+        long spentToday = 0L;
+
+        if (DateTimeUtil.isToday(account.getDailySpentDate())
+                && account.getDailySpentAmount() != null) {
+            spentToday = account.getDailySpentAmount().longValue();
+        }
+
+        stringBuilder.append("Đã chi hôm nay: ")
+                .append(MoneyFormatter.formatVnd(spentToday));
+
+        textViewExtra.setText(stringBuilder.toString());
+    }
+
+    private void showMortgageDetails(Account account) {
+        buttonToggleFrequency.setVisibility(View.VISIBLE);
+
+        if (!hasSelectedFrequency) {
+            isBiweeklySelected = Account.FREQUENCY_BIWEEKLY.equals(
+                    account.getPaymentFrequency()
+            );
+        }
+
+        long paymentAmount = mortgageDetailViewModel.calculatePayment(
+                account,
+                isBiweeklySelected
+        );
+
+        double numberOfPeriods =
+                mortgageDetailViewModel.calculateNumberOfPeriods(
+                        account.getTermMonths() == null
+                                ? 0L
+                                : account.getTermMonths().longValue(),
+                        isBiweeklySelected
+                );
+
+        String frequencyLabel;
+        String nextFrequencyLabel;
+
+        if (isBiweeklySelected) {
+            frequencyLabel = "2 tuần một lần";
+            nextFrequencyLabel = "Xem theo chu kỳ hàng tháng";
+        } else {
+            frequencyLabel = "Hàng tháng";
+            nextFrequencyLabel = "Xem theo chu kỳ 2 tuần";
+        }
+
+        buttonToggleFrequency.setText(nextFrequencyLabel);
+
+        StringBuilder stringBuilder = new StringBuilder();
+
+        stringBuilder.append("Số tiền vay ban đầu: ")
+                .append(MoneyFormatter.formatVnd(
+                        account.getLoanAmount() == null
+                                ? 0L
+                                : account.getLoanAmount().longValue()
+                ))
+                .append("\n");
+
+        stringBuilder.append("Lãi suất: ")
+                .append(String.format(
+                        java.util.Locale.getDefault(),
+                        "%.2f",
+                        account.getAnnualInterestRate() == null
+                                ? 0.0
+                                : account.getAnnualInterestRate()
+                ))
+                .append("%/năm\n");
+
+        stringBuilder.append("Kỳ hạn vay: ")
+                .append(account.getTermMonths() == null
+                        ? 0L
+                        : account.getTermMonths())
+                .append(" tháng\n");
+
+        stringBuilder.append("Chu kỳ thanh toán: ")
+                .append(frequencyLabel)
+                .append("\n");
+
+        stringBuilder.append("Số kỳ thanh toán: ")
+                .append(String.format(
+                        java.util.Locale.getDefault(),
+                        "%.2f",
+                        numberOfPeriods
+                ))
+                .append("\n");
+
+        stringBuilder.append("Số tiền phải trả mỗi kỳ: ")
+                .append(MoneyFormatter.formatVnd(paymentAmount))
+                .append("\n");
+
+        if (account.getNextDueDate() != null) {
+            stringBuilder.append("Ngày đến hạn tiếp theo: ")
+                    .append(DateTimeUtil.formatDate(
+                            account.getNextDueDate().toDate()
+                    ));
+        } else {
+            stringBuilder.append("Chưa có ngày đến hạn tiếp theo");
         }
 
         textViewExtra.setText(stringBuilder.toString());
@@ -161,9 +330,21 @@ public class AccountDetailActivity extends AppCompatActivity {
 
     private void copyAccountNumber() {
         ClipboardManager clipboardManager =
-                (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        ClipData clipData = ClipData.newPlainText("Số tài khoản", accountNumber);
+                (ClipboardManager) getSystemService(
+                        Context.CLIPBOARD_SERVICE
+                );
+
+        ClipData clipData = ClipData.newPlainText(
+                "Số tài khoản",
+                accountNumber
+        );
+
         clipboardManager.setPrimaryClip(clipData);
-        Toast.makeText(this, "Đã sao chép số tài khoản", Toast.LENGTH_SHORT).show();
+
+        Toast.makeText(
+                this,
+                "Đã sao chép số tài khoản",
+                Toast.LENGTH_SHORT
+        ).show();
     }
 }
