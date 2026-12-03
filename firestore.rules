@@ -28,6 +28,11 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['phone', 'address', 'avatarUrl', 'updatedAt']));
       allow delete: if false;
+      match /kyc/{documentId} {
+        allow read: if isOwner(userId) || isOfficer();
+        allow create, update: if isOfficer() && documentId == 'face';
+        allow delete: if false;
+      }
     }
 
     match /accounts/{accountNumber} {
@@ -55,6 +60,14 @@ service cloud.firestore {
                   && request.resource.data.balance > resource.data.balance)
             ));
       allow delete: if false;
+    }
+
+    match /interbank_transfers/{transferId} {
+      allow read: if isOfficer()
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
     }
 
     match /transactions/{transactionId} {

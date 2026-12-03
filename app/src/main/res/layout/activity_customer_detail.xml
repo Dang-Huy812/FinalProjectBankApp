@@ -85,6 +85,12 @@
             android:text="Lưu thông tin" />
 
         <Button
+            android:id="@+id/buttonKycRegister"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Đăng ký / xem eKYC" />
+
+        <Button
             android:id="@+id/buttonToggleCustomerStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

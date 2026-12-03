@@ -8,6 +8,7 @@ import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.Intent;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -30,6 +31,7 @@ import java.util.Locale;
 public class CustomerDetailActivity extends AppCompatActivity {
 
     private TextView textViewCustomerDetailName;
+    private Button buttonKycRegister;
     private TextView textViewCustomerDetailStatus;
     private TextView textViewCustomerDetailKyc;
     private TextView textViewCustomerDetailAccounts;
@@ -124,6 +126,7 @@ public class CustomerDetailActivity extends AppCompatActivity {
         buttonSaveCustomer = findViewById(R.id.buttonSaveCustomer);
         buttonToggleCustomerStatus =
                 findViewById(R.id.buttonToggleCustomerStatus);
+        buttonKycRegister = findViewById(R.id.buttonKycRegister);
 
         progressBarCustomerDetail =
                 findViewById(R.id.progressBarCustomerDetail);
@@ -186,6 +189,12 @@ public class CustomerDetailActivity extends AppCompatActivity {
                     }
                 }
         );
+        buttonKycRegister.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                openKycRegisterScreen();
+            }
+        });
     }
 
     private void showCustomerResult(Resource<User> resource) {
@@ -471,6 +480,35 @@ public class CustomerDetailActivity extends AppCompatActivity {
 
             customerDetailViewModel.loadCustomer(customerUid);
         }
+    }
+
+    private void openKycRegisterScreen() {
+        if (currentCustomer == null) {
+            showError("Thông tin khách hàng chưa được tải");
+            return;
+        }
+
+        Intent kycIntent = new Intent(this, KycRegisterActivity.class);
+        kycIntent.putExtra(ScreenNavigator.EXTRA_USER_ROLE, User.ROLE_OFFICER);
+        kycIntent.putExtra(
+                KycRegisterActivity.EXTRA_CUSTOMER_UID, customerUid
+        );
+        kycIntent.putExtra(
+                KycRegisterActivity.EXTRA_CUSTOMER_NAME,
+                currentCustomer.getFullName()
+        );
+        kycIntent.putExtra(
+                KycRegisterActivity.EXTRA_KYC_STATUS,
+                currentCustomer.getKycStatus()
+        );
+        startActivity(kycIntent);
+    }
+
+    // Quay lại từ màn eKYC thì tải lại để cập nhật dòng "KYC: Đã xác minh".
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        customerDetailViewModel.loadCustomer(customerUid);
     }
 
     private void showError(String message) {
