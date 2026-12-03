@@ -19,6 +19,8 @@ import com.google.firebase.firestore.Transaction;
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QuerySnapshot;
+import com.example.finalprojectbankapp.data.model.PaymentRequest;
+import com.example.finalprojectbankapp.data.payment.PaymentEffect;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -446,6 +448,106 @@ public class TransactionRepository {
                         referenceCode, ownerUid, accountNumber,
                         type, direction, amount, balanceAfter, description,
                         null, null));
+
+                return Long.valueOf(balanceAfter);
+            }
+        }).addOnSuccessListener(new OnSuccessListener<Long>() {
+            @Override
+            public void onSuccess(Long balanceAfter) {
+                callback.onSuccess(referenceCode, balanceAfter.longValue());
+            }
+        }).addOnFailureListener(new OnFailureListener() {
+            @Override
+            public void onFailure(@NonNull Exception exception) {
+                callback.onError(translateError(exception));
+            }
+        });
+    }
+
+    // Thanh toán tiện ích: trừ tiền tài khoản checking, ghi giao dịch loại payment
+    // và chạy PaymentEffect của tiện ích, tất cả trong MỘT runTransaction.
+    // Chỉ được gọi từ PaymentFlow, sau khi OTP (và quét mặt nếu cần) đã đạt.
+    public void pay(final String ownerUid,
+                    final PaymentRequest request,
+                    final PaymentEffect effect,
+                    final TransactionCallback callback) {
+        final long amount = request.getAmount();
+        final String accountNumber = request.getFromAccountNumber();
+
+        String preCheckError = TransactionValidator.validateAmount(amount);
+        if (preCheckError != null) {
+            callback.onError(preCheckError);
+            return;
+        }
+
+        final DocumentReference accountReference = firebaseFirestore
+                .collection(COLLECTION_ACCOUNTS).document(accountNumber);
+        final DocumentReference limitsReference = firebaseFirestore
+                .collection(COLLECTION_CONFIG).document(DOCUMENT_LIMITS);
+        final DocumentReference recordReference = firebaseFirestore
+                .collection(COLLECTION_TRANSACTIONS).document();
+
+        final String referenceCode = generateReferenceCode();
+
+        firebaseFirestore.runTransaction(new Transaction.Function<Long>() {
+            @Nullable
+            @Override
+            public Long apply(@NonNull Transaction transaction)
+                    throws FirebaseFirestoreException {
+                // 1. ĐỌC hết trước (kể cả phần đọc của tiện ích).
+                DocumentSnapshot accountSnapshot = transaction.get(accountReference);
+                DocumentSnapshot limitsSnapshot = transaction.get(limitsReference);
+                effect.readAndValidate(transaction, request);
+
+                // 2. KIỂM TRA.
+                requireActiveCheckingAccount(accountSnapshot, "Tài khoản nguồn");
+                requireOwner(accountSnapshot, ownerUid);
+
+                long balance = readLong(accountSnapshot, "balance");
+                String todayKey = DateTimeUtil.getTodayKey();
+                long spentToday = TransactionValidator.resolveSpentToday(
+                        accountSnapshot.getString("dailySpentDate"),
+                        accountSnapshot.getLong("dailySpentAmount"),
+                        todayKey);
+
+                String debitError = TransactionValidator.validateDebit(
+                        balance, amount, 0L,
+                        readSingleLimit(limitsSnapshot),
+                        readDailyLimit(limitsSnapshot),
+                        spentToday);
+                if (debitError != null) {
+                    throw rejection(debitError);
+                }
+
+                long balanceAfter = balance - amount;
+
+                // 3. GHI.
+                Map<String, Object> updates = new HashMap<String, Object>();
+                updates.put("balance", Long.valueOf(balanceAfter));
+                updates.put("dailySpentDate", todayKey);
+                updates.put("dailySpentAmount", Long.valueOf(spentToday + amount));
+                transaction.update(accountReference, updates);
+
+                Map<String, Object> recordData = buildRecordData(
+                        referenceCode, ownerUid, accountNumber,
+                        TransactionRecord.TYPE_PAYMENT,
+                        TransactionRecord.DIRECTION_DEBIT,
+                        amount, balanceAfter, request.getDescription(),
+                        null, null);
+
+                if (request.getCategory() != null) {
+                    recordData.put("category", request.getCategory());
+                }
+                if (request.getRelatedId() != null) {
+                    recordData.put("relatedId", request.getRelatedId());
+                }
+                if (request.getPayeeName() != null) {
+                    recordData.put("counterpartyName", request.getPayeeName());
+                }
+
+                transaction.set(recordReference, recordData);
+
+                effect.write(transaction, request, ownerUid, recordReference.getId());
 
                 return Long.valueOf(balanceAfter);
             }

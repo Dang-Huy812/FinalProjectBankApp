@@ -101,6 +101,13 @@
         android:text="Chuyển tiền liên ngân hàng" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/buttonOpenBillPayment"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Thanh toán hoá đơn điện, nước" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/buttonOpenHistory"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

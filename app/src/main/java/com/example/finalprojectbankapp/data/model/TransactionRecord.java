@@ -22,6 +22,8 @@ public class TransactionRecord {
 
     private String transactionId;
     private String referenceCode;
+    private String category;
+    private String relatedId;
     private String ownerUid;
     private String accountNumber;
     private String type;
@@ -166,5 +168,21 @@ public class TransactionRecord {
 
     public void setTransferId(String transferId) {
         this.transferId = transferId;
+    }
+
+    public String getCategory() {
+        return this.category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public String getRelatedId() {
+        return this.relatedId;
+    }
+
+    public void setRelatedId(String relatedId) {
+        this.relatedId = relatedId;
     }
 }

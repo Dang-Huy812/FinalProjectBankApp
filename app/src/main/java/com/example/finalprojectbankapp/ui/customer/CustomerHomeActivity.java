@@ -39,7 +39,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
     private MaterialButton buttonOpenProfile;
     private MaterialButton buttonOpenTransfer;
     private MaterialButton buttonOpenHistory;
-
+    private MaterialButton buttonOpenBillPayment;
     private AccountAdapter accountAdapter;
 
     private SessionViewModel sessionViewModel;
@@ -105,6 +105,18 @@ public class CustomerHomeActivity extends AppCompatActivity {
             }
         });
 
+        buttonOpenBillPayment.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                Intent intent = new Intent(
+                        CustomerHomeActivity.this,
+                        BillPaymentActivity.class
+                );
+
+                startActivity(intent);
+            }
+        });
+
         buttonOpenHistory.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -144,6 +156,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
         buttonOpenProfile = findViewById(R.id.buttonOpenProfile);
         buttonOpenTransfer = findViewById(R.id.buttonOpenTransfer);
         buttonOpenHistory = findViewById(R.id.buttonOpenHistory);
+        buttonOpenBillPayment = findViewById(R.id.buttonOpenBillPayment);
     }
 
     private void setupRecyclerView() {

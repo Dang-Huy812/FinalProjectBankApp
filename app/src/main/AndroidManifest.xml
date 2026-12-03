@@ -93,5 +93,9 @@
             android:name=".ui.common.FaceVerifyActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.customer.BillPaymentActivity"
+            android:exported="false" />
+
     </application>
 </manifest>
