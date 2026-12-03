@@ -16,7 +16,12 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Transaction;
+import com.google.firebase.Timestamp;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QuerySnapshot;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.security.SecureRandom;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -50,6 +55,16 @@ public class TransactionRepository {
 
     public interface ReceiverCallback {
         void onFound(Account receiverAccount);
+
+        void onError(String message);
+    }
+
+    public interface HistoryCallback {
+        void onSuccess(
+                List<TransactionRecord> transactions,
+                DocumentSnapshot lastDocument,
+                boolean hasMore
+        );
 
         void onError(String message);
     }
@@ -113,6 +128,118 @@ public class TransactionRepository {
                         callback.onError(translateError(exception));
                     }
                 });
+    }
+
+    // Lấy lịch sử giao dịch có phân trang.
+// Có thể lọc theo tài khoản, loại giao dịch và khoảng thời gian.
+    public void getHistory(
+            final String ownerUid,
+            final String accountNumber,
+            final String transactionType,
+            final Timestamp startDate,
+            final Timestamp endDate,
+            final DocumentSnapshot lastDocument,
+            final int pageSize,
+            final HistoryCallback callback
+    ) {
+        if (ownerUid == null || ownerUid.trim().isEmpty()) {
+            callback.onError("Không xác định được người dùng");
+            return;
+        }
+
+        if (pageSize <= 0) {
+            callback.onError("Số lượng giao dịch mỗi trang không hợp lệ");
+            return;
+        }
+
+        if (startDate != null && endDate != null
+                && !startDate.toDate().before(endDate.toDate())) {
+            callback.onError("Khoảng thời gian lọc không hợp lệ");
+            return;
+        }
+
+        Query query = firebaseFirestore
+                .collection(COLLECTION_TRANSACTIONS)
+                .whereEqualTo("ownerUid", ownerUid);
+
+        if (accountNumber != null && !accountNumber.trim().isEmpty()) {
+            query = query.whereEqualTo("accountNumber", accountNumber);
+        }
+
+        if (transactionType != null && !transactionType.trim().isEmpty()) {
+            query = query.whereEqualTo("type", transactionType);
+        }
+
+        if (startDate != null) {
+            query = query.whereGreaterThanOrEqualTo("createdAt", startDate);
+        }
+
+        if (endDate != null) {
+            query = query.whereLessThan("createdAt", endDate);
+        }
+
+        query = query.orderBy(
+                "createdAt",
+                Query.Direction.DESCENDING
+        );
+
+        if (lastDocument != null) {
+            query = query.startAfter(lastDocument);
+        }
+
+        query = query.limit(pageSize + 1);
+
+        query.get()
+                .addOnSuccessListener(new com.google.android.gms.tasks.OnSuccessListener<QuerySnapshot>() {
+                    @Override
+                    public void onSuccess(QuerySnapshot querySnapshot) {
+                        List<DocumentSnapshot> documents =
+                                querySnapshot.getDocuments();
+
+                        boolean hasMore = documents.size() > pageSize;
+
+                        int resultSize = Math.min(
+                                documents.size(),
+                                pageSize
+                        );
+
+                        List<TransactionRecord> transactions =
+                                new ArrayList<TransactionRecord>();
+
+                        DocumentSnapshot newLastDocument = null;
+
+                        for (int index = 0; index < resultSize; index++) {
+                            DocumentSnapshot document = documents.get(index);
+
+                            TransactionRecord transaction =
+                                    document.toObject(TransactionRecord.class);
+
+                            if (transaction != null) {
+                                transaction.setTransactionId(document.getId());
+                                transactions.add(transaction);
+                            }
+
+                            newLastDocument = document;
+                        }
+
+                        callback.onSuccess(
+                                transactions,
+                                newLastDocument,
+                                hasMore
+                        );
+                    }
+                })
+                .addOnFailureListener(
+                        new com.google.android.gms.tasks.OnFailureListener() {
+                            @Override
+                            public void onFailure(@NonNull Exception exception) {
+                                callback.onError(
+                                        "Không thể tải lịch sử giao dịch: "
+                                                + exception.getMessage()
+                                );
+                            }
+                        }
+                );
     }
     // Chuyển tiền giữa hai tài khoản checking cùng ngân hàng.
     // Trừ người gửi và cộng người nhận trong CÙNG một transaction, ghi 2 bản ghi lịch sử.
