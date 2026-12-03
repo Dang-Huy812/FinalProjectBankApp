@@ -48,5 +48,9 @@
             android:name=".ui.officer.CustomerDetailActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.customer.ProfileActivity"
+            android:exported="false" />
+
     </application>
 </manifest>

@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.content.Intent;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.Observer;
@@ -31,6 +32,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
     private ProgressBar progressBarHome;
     private RecyclerView recyclerViewAccounts;
     private MaterialButton buttonLogout;
+    private MaterialButton buttonOpenProfile;
 
     private AccountAdapter accountAdapter;
     private SessionViewModel sessionViewModel;
@@ -63,6 +65,17 @@ public class CustomerHomeActivity extends AppCompatActivity {
                 ScreenNavigator.openLoginScreen(CustomerHomeActivity.this);
             }
         });
+
+        buttonOpenProfile.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                Intent intent = new Intent(
+                        CustomerHomeActivity.this,
+                        ProfileActivity.class
+                );
+                startActivity(intent);
+            }
+        });
     }
 
     private void findViews() {
@@ -72,6 +85,7 @@ public class CustomerHomeActivity extends AppCompatActivity {
         textViewError = findViewById(R.id.textViewError);
         textViewEmpty = findViewById(R.id.textViewEmpty);
         progressBarHome = findViewById(R.id.progressBarHome);
+        buttonOpenProfile = findViewById(R.id.buttonOpenProfile);
         recyclerViewAccounts = findViewById(R.id.recyclerViewAccounts);
         buttonLogout = findViewById(R.id.buttonLogout);
     }
