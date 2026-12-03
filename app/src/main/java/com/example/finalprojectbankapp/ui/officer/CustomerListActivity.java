@@ -15,6 +15,7 @@ import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.appcompat.app.ActionBar;
 
 import com.example.finalprojectbankapp.R;
 import com.example.finalprojectbankapp.data.model.CustomerListItem;
@@ -53,6 +54,11 @@ public class CustomerListActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_customer_list);
         setTitle("Quản lý khách hàng");
+        ActionBar actionBar = getSupportActionBar();
+
+        if (actionBar != null) {
+            actionBar.setDisplayHomeAsUpEnabled(true);
+        }
 
         findViews();
         setupRecyclerView();
@@ -119,6 +125,12 @@ public class CustomerListActivity extends AppCompatActivity {
             public void afterTextChanged(Editable editable) {
             }
         });
+    }
+
+    @Override
+    public boolean onSupportNavigateUp() {
+        finish();
+        return true;
     }
 
     private void observeCustomers() {

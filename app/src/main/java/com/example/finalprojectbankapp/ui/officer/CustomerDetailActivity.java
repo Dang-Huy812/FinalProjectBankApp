@@ -13,6 +13,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.appcompat.app.ActionBar;
 
 import com.example.finalprojectbankapp.R;
 import com.example.finalprojectbankapp.data.model.Account;
@@ -84,6 +85,11 @@ public class CustomerDetailActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_customer_detail);
         setTitle("Chi tiết khách hàng");
+        ActionBar actionBar = getSupportActionBar();
+
+        if (actionBar != null) {
+            actionBar.setDisplayHomeAsUpEnabled(true);
+        }
 
         findViews();
         setupViewModel();
@@ -156,6 +162,12 @@ public class CustomerDetailActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+    @Override
+    public boolean onSupportNavigateUp() {
+        finish();
+        return true;
     }
 
     private void setupButtons() {
@@ -408,7 +420,7 @@ public class CustomerDetailActivity extends AppCompatActivity {
                 .setTitle("Xác nhận")
                 .setMessage(message)
                 .setNegativeButton("Hủy", null)
-                .setPositiveButton("Đồng ý", new AlertDialog.OnClickListener() {
+                .setPositiveButton("Đồng ý", new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface dialog, int which) {
                         hideMessages();
