@@ -22,6 +22,7 @@ public class UserRepository {
     }
 
     public void getUserById(String uid, final UserCallback callback) {
+        android.util.Log.d("UserRepository", "Đang đọc hồ sơ tại users/" + uid);
         firebaseFirestore.collection(COLLECTION_USERS)
                 .document(uid)
                 .get()
