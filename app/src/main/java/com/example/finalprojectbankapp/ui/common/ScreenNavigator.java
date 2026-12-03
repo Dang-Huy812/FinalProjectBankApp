@@ -8,12 +8,16 @@ import com.example.finalprojectbankapp.ui.auth.LoginActivity;
 import com.example.finalprojectbankapp.ui.customer.CustomerHomeActivity;
 import com.example.finalprojectbankapp.ui.officer.OfficerHomeActivity;
 import com.example.finalprojectbankapp.ui.customer.AccountDetailActivity;
+import com.example.finalprojectbankapp.ui.customer.DepositWithdrawActivity;
 
 public class ScreenNavigator {
 
     public static final String EXTRA_USER_EMAIL = "extra_user_email";
     public static final String EXTRA_USER_ROLE = "extra_user_role";
     public static final String EXTRA_ACCOUNT_NUMBER = "extra_account_number";
+    public static final String EXTRA_TRANSACTION_MODE = "extra_transaction_mode";
+    public static final String MODE_DEPOSIT = "deposit";
+    public static final String MODE_WITHDRAW = "withdraw";
 
     private ScreenNavigator() {
     }
@@ -45,6 +49,16 @@ public class ScreenNavigator {
         Intent detailIntent = new Intent(currentActivity, AccountDetailActivity.class);
         detailIntent.putExtra(EXTRA_ACCOUNT_NUMBER, accountNumber);
         currentActivity.startActivity(detailIntent);
+    }
+
+    // Mở màn nạp hoặc rút tiền của một tài khoản checking.
+    public static void openDepositWithdrawScreen(Activity currentActivity,
+                                                 String accountNumber,
+                                                 String mode) {
+        Intent transactionIntent = new Intent(currentActivity, DepositWithdrawActivity.class);
+        transactionIntent.putExtra(EXTRA_ACCOUNT_NUMBER, accountNumber);
+        transactionIntent.putExtra(EXTRA_TRANSACTION_MODE, mode);
+        currentActivity.startActivity(transactionIntent);
     }
 
     public static void openLoginScreen(Activity currentActivity) {

@@ -20,16 +20,73 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isOwner(userId) || isOfficer();
-      allow create, update: if isOfficer();
+      allow create: if isOfficer();
+      // Officer sửa tự do. Khách chỉ sửa được các field hồ sơ cho phép,
+      // không đổi được role, status, kycStatus, nationalId...
+      allow update: if isOfficer()
+        || (isOwner(userId)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['phone', 'address', 'avatarUrl', 'updatedAt']));
       allow delete: if false;
     }
 
     match /accounts/{accountNumber} {
-      allow read: if isOfficer()
+      // get: người đăng nhập tra được 1 tài khoản theo số (để tìm người nhận khi chuyển tiền).
+      // list: chỉ chủ tài khoản hoặc officer, nên không liệt kê được tài khoản người khác.
+      allow get: if isSignedIn();
+      allow list: if isOfficer()
         || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
       allow create: if isOfficer();
-      allow update: if isOfficer();
+      // Khách chỉ đổi số dư và bộ đếm hạn mức ngày của tài khoản checking đang hoạt động.
+      // Người khác (người gửi) chỉ được CỘNG thêm tiền vào số dư, không được trừ.
+      // Hạn chế đã biết: không có Cloud Functions nên rules không bảo đảm tuyệt đối tính toàn vẹn số dư.
+      allow update: if isOfficer()
+        || (isSignedIn()
+            && resource.data.type == 'checking'
+            && resource.data.status == 'active'
+            && request.resource.data.balance is int
+            && request.resource.data.balance >= 0
+            && (
+              (resource.data.ownerUid == request.auth.uid
+                && request.resource.data.diff(resource.data).affectedKeys()
+                     .hasOnly(['balance', 'dailySpentDate', 'dailySpentAmount']))
+              || (request.resource.data.diff(resource.data).affectedKeys()
+                     .hasOnly(['balance'])
+                  && request.resource.data.balance > resource.data.balance)
+            ));
       allow delete: if false;
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isOfficer()
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      // Bản ghi chỉ được tạo, không sửa/xoá. Bản ghi transfer_in do người gửi tạo cho người nhận.
+      allow create: if isSignedIn()
+        && request.resource.data.amount is int
+        && request.resource.data.amount > 0
+        && (request.resource.data.ownerUid == request.auth.uid
+            || request.resource.data.type == 'transfer_in');
+      allow update, delete: if false;
+    }
+
+    match /otp_codes/{otpId} {
+      // OTP chỉ chủ sở hữu được đọc/tạo; chỉ được sửa số lần sai và cờ đã dùng.
+      allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attempts', 'used']);
+      allow delete: if false;
+    }
+
+    match /config/{configId} {
+      allow read: if isSignedIn();
+      allow write: if isOfficer();
+    }
+
+    match /banks/{bankCode} {
+      allow read: if isSignedIn();
+      allow write: if isOfficer();
     }
 
     match /interest_rates/{rateId} {

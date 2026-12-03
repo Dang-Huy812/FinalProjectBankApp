@@ -38,6 +38,9 @@ public class AccountDetailActivity extends AppCompatActivity {
     private ProgressBar progressBarDetail;
     private MaterialButton buttonCopyAccountNumber;
     private MaterialButton buttonToggleFrequency;
+    private View layoutCheckingActions;
+    private MaterialButton buttonDeposit;
+    private MaterialButton buttonWithdraw;
 
     private AccountDetailViewModel accountDetailViewModel;
     private MortgageDetailViewModel mortgageDetailViewModel;
@@ -95,6 +98,32 @@ public class AccountDetailActivity extends AppCompatActivity {
                 }
         );
 
+        buttonDeposit.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        ScreenNavigator.openDepositWithdrawScreen(
+                                AccountDetailActivity.this,
+                                accountNumber,
+                                ScreenNavigator.MODE_DEPOSIT
+                        );
+                    }
+                }
+        );
+
+        buttonWithdraw.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        ScreenNavigator.openDepositWithdrawScreen(
+                                AccountDetailActivity.this,
+                                accountNumber,
+                                ScreenNavigator.MODE_WITHDRAW
+                        );
+                    }
+                }
+        );
+
         buttonToggleFrequency.setOnClickListener(
                 new View.OnClickListener() {
                     @Override
@@ -126,6 +155,9 @@ public class AccountDetailActivity extends AppCompatActivity {
         progressBarDetail = findViewById(R.id.progressBarDetail);
         buttonCopyAccountNumber = findViewById(R.id.buttonCopyAccountNumber);
         buttonToggleFrequency = findViewById(R.id.buttonToggleFrequency);
+        layoutCheckingActions = findViewById(R.id.layoutCheckingActions);
+        buttonDeposit = findViewById(R.id.buttonDeposit);
+        buttonWithdraw = findViewById(R.id.buttonWithdraw);
     }
 
     private void observeAccount() {
@@ -207,6 +239,14 @@ public class AccountDetailActivity extends AppCompatActivity {
                         AccountDisplayHelper.getMainAmount(account)
                 )
         );
+
+        boolean canDepositOrWithdraw = Account.TYPE_CHECKING.equals(type)
+                && Account.STATUS_ACTIVE.equals(account.getStatus());
+        if (canDepositOrWithdraw) {
+            layoutCheckingActions.setVisibility(View.VISIBLE);
+        } else {
+            layoutCheckingActions.setVisibility(View.GONE);
+        }
 
         StringBuilder stringBuilder = new StringBuilder();
 

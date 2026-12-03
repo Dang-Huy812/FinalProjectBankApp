@@ -1,0 +1,1864 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 377a045..27a2448 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -2,6 +2,7 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools">
+     <uses-permission android:name="android.permission.INTERNET"/>
++    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+     <application
+         android:allowBackup="true"
+         android:dataExtractionRules="@xml/data_extraction_rules"
+@@ -52,5 +53,13 @@
+             android:name=".ui.customer.ProfileActivity"
+             android:exported="false" />
+ 
++        <activity
++            android:name=".ui.customer.DepositWithdrawActivity"
++            android:exported="false" />
++
++        <activity
++            android:name=".ui.common.OtpActivity"
++            android:exported="false" />
++
+     </application>
+ </manifest>
+\ No newline at end of file
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/data/model/OtpSession.java b/app/src/main/java/com/example/finalprojectbankapp/data/model/OtpSession.java
+new file mode 100644
+index 0000000..d119d0b
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/data/model/OtpSession.java
+@@ -0,0 +1,27 @@
++package com.example.finalprojectbankapp.data.model;
++
++// Thông tin một mã OTP vừa được phát hành (chỉ giữ trong bộ nhớ, không lưu mã thật xuống Firestore).
++public class OtpSession {
++
++    private final String otpId;
++    private final long issuedAtMillis;
++    private final long expiresAtMillis;
++
++    public OtpSession(String otpId, long issuedAtMillis, long expiresAtMillis) {
++        this.otpId = otpId;
++        this.issuedAtMillis = issuedAtMillis;
++        this.expiresAtMillis = expiresAtMillis;
++    }
++
++    public String getOtpId() {
++        return this.otpId;
++    }
++
++    public long getIssuedAtMillis() {
++        return this.issuedAtMillis;
++    }
++
++    public long getExpiresAtMillis() {
++        return this.expiresAtMillis;
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/data/model/OtpVerifyResult.java b/app/src/main/java/com/example/finalprojectbankapp/data/model/OtpVerifyResult.java
+new file mode 100644
+index 0000000..a0805ca
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/data/model/OtpVerifyResult.java
+@@ -0,0 +1,23 @@
++package com.example.finalprojectbankapp.data.model;
++
++import com.example.finalprojectbankapp.util.OtpPolicy;
++
++// Kết quả một lần kiểm tra mã OTP.
++public class OtpVerifyResult {
++
++    private final OtpPolicy.VerifyOutcome outcome;
++    private final int attemptsLeft;
++
++    public OtpVerifyResult(OtpPolicy.VerifyOutcome outcome, int attemptsLeft) {
++        this.outcome = outcome;
++        this.attemptsLeft = attemptsLeft;
++    }
++
++    public OtpPolicy.VerifyOutcome getOutcome() {
++        return this.outcome;
++    }
++
++    public int getAttemptsLeft() {
++        return this.attemptsLeft;
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/data/model/TransactionReceipt.java b/app/src/main/java/com/example/finalprojectbankapp/data/model/TransactionReceipt.java
+new file mode 100644
+index 0000000..a61f188
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/data/model/TransactionReceipt.java
+@@ -0,0 +1,50 @@
++package com.example.finalprojectbankapp.data.model;
++
++// Kết quả một giao dịch thành công, dùng để hiển thị biên lai (sẽ dùng chung ở việc 27).
++public class TransactionReceipt {
++
++    private final String referenceCode;
++    private final String type;
++    private final String accountNumber;
++    private final long amount;
++    private final long balanceAfter;
++    private final String description;
++
++    public TransactionReceipt(String referenceCode,
++                              String type,
++                              String accountNumber,
++                              long amount,
++                              long balanceAfter,
++                              String description) {
++        this.referenceCode = referenceCode;
++        this.type = type;
++        this.accountNumber = accountNumber;
++        this.amount = amount;
++        this.balanceAfter = balanceAfter;
++        this.description = description;
++    }
++
++    public String getReferenceCode() {
++        return this.referenceCode;
++    }
++
++    public String getType() {
++        return this.type;
++    }
++
++    public String getAccountNumber() {
++        return this.accountNumber;
++    }
++
++    public long getAmount() {
++        return this.amount;
++    }
++
++    public long getBalanceAfter() {
++        return this.balanceAfter;
++    }
++
++    public String getDescription() {
++        return this.description;
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/data/repository/OtpRepository.java b/app/src/main/java/com/example/finalprojectbankapp/data/repository/OtpRepository.java
+new file mode 100644
+index 0000000..4de5dfb
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/data/repository/OtpRepository.java
+@@ -0,0 +1,211 @@
++package com.example.finalprojectbankapp.data.repository;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++
++import com.example.finalprojectbankapp.data.model.OtpSession;
++import com.example.finalprojectbankapp.data.model.OtpVerifyResult;
++import com.example.finalprojectbankapp.util.OtpHasher;
++import com.example.finalprojectbankapp.util.OtpPolicy;
++import com.google.android.gms.tasks.OnFailureListener;
++import com.google.android.gms.tasks.OnSuccessListener;
++import com.google.firebase.FirebaseNetworkException;
++import com.google.firebase.Timestamp;
++import com.google.firebase.firestore.DocumentReference;
++import com.google.firebase.firestore.DocumentSnapshot;
++import com.google.firebase.firestore.FieldValue;
++import com.google.firebase.firestore.FirebaseFirestore;
++import com.google.firebase.firestore.FirebaseFirestoreException;
++import com.google.firebase.firestore.Transaction;
++import com.google.firebase.firestore.WriteBatch;
++
++import java.util.Date;
++import java.util.HashMap;
++import java.util.Map;
++
++// Phát hành và kiểm tra OTP (việc 22). Firestore chỉ lưu BẢN BĂM (SHA-256 + salt) trong
++// collection otp_codes. Mã thật chỉ được trả về một lần cho nơi gọi để hiển thị bằng thông báo.
++//
++// Hạn chế đã biết (ghi vào báo cáo): không có máy chủ nên việc kiểm tra OTP chạy ở phía app.
++public class OtpRepository {
++
++    private static final String COLLECTION_OTP_CODES = "otp_codes";
++
++    private final FirebaseFirestore firebaseFirestore = FirebaseFirestore.getInstance();
++
++    public interface IssueCallback {
++        void onIssued(OtpSession session, String plainCode);
++
++        void onError(String message);
++    }
++
++    public interface VerifyCallback {
++        void onResult(OtpVerifyResult result);
++
++        void onError(String message);
++    }
++
++    // Phát hành mã mới cho một giao dịch đang chờ (txRef). Nếu là gửi lại thì truyền otpId cũ
++    // để vô hiệu hoá mã trước đó trong cùng một lần ghi.
++    public void issue(final String ownerUid,
++                      final String txRef,
++                      @Nullable final String previousOtpId,
++                      final IssueCallback callback) {
++        final String plainCode = OtpPolicy.generateCode();
++        final String salt = OtpHasher.generateSalt();
++        final String codeHash = OtpHasher.hash(salt, plainCode);
++
++        final long issuedAtMillis = System.currentTimeMillis();
++        final long expiresAtMillis = issuedAtMillis + OtpPolicy.EXPIRY_MILLIS;
++
++        final DocumentReference newReference = firebaseFirestore
++                .collection(COLLECTION_OTP_CODES).document();
++
++        Map<String, Object> data = new HashMap<String, Object>();
++        data.put("ownerUid", ownerUid);
++        data.put("txRef", txRef);
++        data.put("codeHash", codeHash);
++        data.put("salt", salt);
++        data.put("attempts", Long.valueOf(0L));
++        data.put("used", Boolean.FALSE);
++        data.put("createdAt", FieldValue.serverTimestamp());
++        data.put("lastSentAt", new Timestamp(new Date(issuedAtMillis)));
++        data.put("expiresAt", new Timestamp(new Date(expiresAtMillis)));
++
++        WriteBatch writeBatch = firebaseFirestore.batch();
++        writeBatch.set(newReference, data);
++
++        if (previousOtpId != null) {
++            DocumentReference previousReference = firebaseFirestore
++                    .collection(COLLECTION_OTP_CODES).document(previousOtpId);
++            Map<String, Object> invalidate = new HashMap<String, Object>();
++            invalidate.put("used", Boolean.TRUE);
++            writeBatch.update(previousReference, invalidate);
++        }
++
++        writeBatch.commit()
++                .addOnSuccessListener(new OnSuccessListener<Void>() {
++                    @Override
++                    public void onSuccess(Void unused) {
++                        OtpSession session = new OtpSession(
++                                newReference.getId(), issuedAtMillis, expiresAtMillis);
++                        callback.onIssued(session, plainCode);
++                    }
++                })
++                .addOnFailureListener(new OnFailureListener() {
++                    @Override
++                    public void onFailure(@NonNull Exception exception) {
++                        callback.onError(translateError(exception));
++                    }
++                });
++    }
++
++    // Kiểm tra mã người dùng nhập. Việc đếm số lần sai và đánh dấu "đã dùng" nằm trong cùng
++    // một transaction nên không thể thử nhiều lần song song để vượt giới hạn.
++    // Lưu ý: kết quả sai/hết hạn được TRẢ VỀ (không ném lỗi) để việc tăng số lần sai được ghi lại.
++    public void verify(final String ownerUid,
++                       final String otpId,
++                       final String enteredCode,
++                       final VerifyCallback callback) {
++        if (!OtpPolicy.isFormatValid(enteredCode)) {
++            callback.onError("Mã OTP gồm đúng " + OtpPolicy.CODE_LENGTH + " chữ số");
++            return;
++        }
++
++        final DocumentReference otpReference = firebaseFirestore
++                .collection(COLLECTION_OTP_CODES).document(otpId);
++
++        firebaseFirestore.runTransaction(new Transaction.Function<OtpVerifyResult>() {
++            @Nullable
++            @Override
++            public OtpVerifyResult apply(@NonNull Transaction transaction)
++                    throws FirebaseFirestoreException {
++                DocumentSnapshot snapshot = transaction.get(otpReference);
++
++                if (!snapshot.exists()) {
++                    throw new FirebaseFirestoreException("Không tìm thấy mã OTP",
++                            FirebaseFirestoreException.Code.NOT_FOUND);
++                }
++                if (!ownerUid.equals(snapshot.getString("ownerUid"))) {
++                    throw new FirebaseFirestoreException("Mã OTP không thuộc về bạn",
++                            FirebaseFirestoreException.Code.PERMISSION_DENIED);
++                }
++
++                long attemptsBefore = readLong(snapshot, "attempts");
++                boolean alreadyUsed = Boolean.TRUE.equals(snapshot.getBoolean("used"));
++                Timestamp expiresAt = snapshot.getTimestamp("expiresAt");
++                long expiresAtMillis = 0L;
++                if (expiresAt != null) {
++                    expiresAtMillis = expiresAt.toDate().getTime();
++                }
++
++                boolean codeMatches = OtpHasher.matches(
++                        snapshot.getString("salt"),
++                        enteredCode,
++                        snapshot.getString("codeHash"));
++
++                OtpPolicy.VerifyOutcome outcome = OtpPolicy.evaluate(
++                        codeMatches, alreadyUsed, expiresAtMillis,
++                        System.currentTimeMillis(), attemptsBefore);
++
++                int attemptsLeft = 0;
++                Map<String, Object> updates = new HashMap<String, Object>();
++
++                if (outcome == OtpPolicy.VerifyOutcome.ACCEPTED) {
++                    updates.put("used", Boolean.TRUE);
++                } else if (outcome == OtpPolicy.VerifyOutcome.WRONG_CODE) {
++                    attemptsLeft = OtpPolicy.attemptsLeftAfterWrongCode(attemptsBefore);
++                    updates.put("attempts", Long.valueOf(attemptsBefore + 1L));
++                    if (attemptsLeft == 0) {
++                        // Sai đủ số lần: huỷ mã.
++                        updates.put("used", Boolean.TRUE);
++                    }
++                }
++
++                if (!updates.isEmpty()) {
++                    transaction.update(otpReference, updates);
++                }
++                return new OtpVerifyResult(outcome, attemptsLeft);
++            }
++        }).addOnSuccessListener(new OnSuccessListener<OtpVerifyResult>() {
++            @Override
++            public void onSuccess(OtpVerifyResult result) {
++                callback.onResult(result);
++            }
++        }).addOnFailureListener(new OnFailureListener() {
++            @Override
++            public void onFailure(@NonNull Exception exception) {
++                callback.onError(translateError(exception));
++            }
++        });
++    }
++
++    private long readLong(DocumentSnapshot snapshot, String fieldName) {
++        Long value = snapshot.getLong(fieldName);
++        if (value == null) {
++            return 0L;
++        }
++        return value.longValue();
++    }
++
++    private String translateError(Exception exception) {
++        if (exception instanceof FirebaseNetworkException) {
++            return "Mất kết nối mạng, vui lòng thử lại";
++        }
++        if (exception instanceof FirebaseFirestoreException) {
++            FirebaseFirestoreException firestoreException = (FirebaseFirestoreException) exception;
++            FirebaseFirestoreException.Code errorCode = firestoreException.getCode();
++
++            if (errorCode == FirebaseFirestoreException.Code.UNAVAILABLE) {
++                return "Mất kết nối mạng, vui lòng thử lại";
++            }
++            if (errorCode == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
++                return "Không có quyền thực hiện thao tác OTP này";
++            }
++            if (errorCode == FirebaseFirestoreException.Code.NOT_FOUND) {
++                return exception.getMessage();
++            }
++        }
++        return "Xác thực OTP thất bại: " + exception.getMessage();
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/ui/common/OtpActivity.java b/app/src/main/java/com/example/finalprojectbankapp/ui/common/OtpActivity.java
+new file mode 100644
+index 0000000..72f51a7
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/ui/common/OtpActivity.java
+@@ -0,0 +1,362 @@
++package com.example.finalprojectbankapp.ui.common;
++
++import android.Manifest;
++import android.content.Intent;
++import android.os.Bundle;
++import android.os.CountDownTimer;
++import android.view.View;
++import android.widget.ProgressBar;
++import android.widget.TextView;
++
++import androidx.activity.result.ActivityResultCallback;
++import androidx.activity.result.ActivityResultLauncher;
++import androidx.activity.result.contract.ActivityResultContracts;
++import androidx.appcompat.app.ActionBar;
++import androidx.appcompat.app.AlertDialog;
++import androidx.appcompat.app.AppCompatActivity;
++import androidx.lifecycle.Observer;
++import androidx.lifecycle.ViewModelProvider;
++
++import com.example.finalprojectbankapp.R;
++import com.example.finalprojectbankapp.data.model.OtpSession;
++import com.example.finalprojectbankapp.data.model.OtpVerifyResult;
++import com.example.finalprojectbankapp.util.OtpNotifier;
++import com.example.finalprojectbankapp.util.OtpPolicy;
++import com.example.finalprojectbankapp.util.Resource;
++import com.google.android.material.button.MaterialButton;
++import com.google.android.material.textfield.TextInputEditText;
++
++// Màn OTP dùng chung. Luồng gọi mở màn này bằng ActivityResultLauncher và CHỈ được commit
++// giao dịch khi nhận RESULT_OK kèm đúng EXTRA_OTP_TX_REF đã gửi đi.
++public class OtpActivity extends AppCompatActivity {
++
++    public static final String EXTRA_OTP_TX_REF = "extra_otp_tx_ref";
++    public static final String EXTRA_OTP_SUMMARY = "extra_otp_summary";
++
++    private TextView textViewSummary;
++    private TextView textViewCountdown;
++    private TextView textViewError;
++    private TextInputEditText editTextOtp;
++    private ProgressBar progressBarOtp;
++    private MaterialButton buttonConfirmOtp;
++    private MaterialButton buttonResendOtp;
++
++    private OtpViewModel otpViewModel;
++    private ActivityResultLauncher<String> notificationPermissionLauncher;
++    private CountDownTimer countDownTimer;
++
++    private String txRef;
++    private boolean isCodeUsable;
++
++    @Override
++    protected void onCreate(Bundle savedInstanceState) {
++        super.onCreate(savedInstanceState);
++
++        txRef = getIntent().getStringExtra(EXTRA_OTP_TX_REF);
++        if (txRef == null) {
++            setResult(RESULT_CANCELED);
++            finish();
++            return;
++        }
++
++        setContentView(R.layout.activity_otp);
++        setTitle("Xác thực OTP");
++
++        ActionBar actionBar = getSupportActionBar();
++        if (actionBar != null) {
++            actionBar.setDisplayHomeAsUpEnabled(true);
++        }
++
++        findViews();
++
++        String summary = getIntent().getStringExtra(EXTRA_OTP_SUMMARY);
++        if (summary != null) {
++            textViewSummary.setText(summary);
++        }
++
++        otpViewModel = new ViewModelProvider(this).get(OtpViewModel.class);
++
++        notificationPermissionLauncher = registerForActivityResult(
++                new ActivityResultContracts.RequestPermission(),
++                new ActivityResultCallback<Boolean>() {
++                    @Override
++                    public void onActivityResult(Boolean isGranted) {
++                        // Dù được cấp quyền hay không vẫn phát mã (không có quyền thì hiện hộp thoại).
++                        otpViewModel.issueCode(txRef);
++                    }
++                }
++        );
++
++        observeIssueResult();
++        observeVerifyResult();
++
++        buttonConfirmOtp.setOnClickListener(new View.OnClickListener() {
++            @Override
++            public void onClick(View view) {
++                submitCode();
++            }
++        });
++
++        buttonResendOtp.setOnClickListener(new View.OnClickListener() {
++            @Override
++            public void onClick(View view) {
++                editTextOtp.setText("");
++                textViewError.setVisibility(View.GONE);
++                otpViewModel.issueCode(txRef);
++            }
++        });
++
++        if (!otpViewModel.hasSession()) {
++            startFirstIssue();
++        } else {
++            startCountdown(otpViewModel.getCurrentSession());
++        }
++    }
++
++    @Override
++    public boolean onSupportNavigateUp() {
++        setResult(RESULT_CANCELED);
++        finish();
++        return true;
++    }
++
++    @Override
++    protected void onDestroy() {
++        super.onDestroy();
++        cancelCountdown();
++    }
++
++    private void findViews() {
++        textViewSummary = findViewById(R.id.textViewOtpSummary);
++        textViewCountdown = findViewById(R.id.textViewOtpCountdown);
++        textViewError = findViewById(R.id.textViewOtpError);
++        editTextOtp = findViewById(R.id.editTextOtp);
++        progressBarOtp = findViewById(R.id.progressBarOtp);
++        buttonConfirmOtp = findViewById(R.id.buttonConfirmOtp);
++        buttonResendOtp = findViewById(R.id.buttonResendOtp);
++    }
++
++    private void startFirstIssue() {
++        boolean mustAskPermission = OtpNotifier.needsNotificationPermission()
++                && !OtpNotifier.hasNotificationPermission(this);
++
++        if (mustAskPermission) {
++            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
++        } else {
++            otpViewModel.issueCode(txRef);
++        }
++    }
++
++    private void observeIssueResult() {
++        otpViewModel.getIssueResult().observe(this, new Observer<Resource<OtpSession>>() {
++            @Override
++            public void onChanged(Resource<OtpSession> resource) {
++                showIssueResult(resource);
++            }
++        });
++    }
++
++    private void observeVerifyResult() {
++        otpViewModel.getVerifyResult().observe(this, new Observer<Resource<OtpVerifyResult>>() {
++            @Override
++            public void onChanged(Resource<OtpVerifyResult> resource) {
++                showVerifyResult(resource);
++            }
++        });
++    }
++
++    private void showIssueResult(Resource<OtpSession> resource) {
++        if (resource == null) {
++            return;
++        }
++
++        Resource.State state = resource.getState();
++
++        if (state == Resource.State.LOADING) {
++            progressBarOtp.setVisibility(View.VISIBLE);
++            buttonConfirmOtp.setEnabled(false);
++            buttonResendOtp.setEnabled(false);
++            return;
++        }
++
++        progressBarOtp.setVisibility(View.GONE);
++
++        if (state == Resource.State.ERROR) {
++            showError(resource.getMessage());
++            buttonResendOtp.setEnabled(true);
++            return;
++        }
++
++        OtpSession session = resource.getData();
++        if (session == null) {
++            return;
++        }
++
++        String plainCode = otpViewModel.consumePendingCode();
++        if (plainCode != null) {
++            presentCode(plainCode);
++        }
++
++        startCountdown(session);
++    }
++
++    // Hiện mã bằng thông báo (giả lập SMS). Nếu không thông báo được thì hiện hộp thoại để vẫn demo được.
++    private void presentCode(String plainCode) {
++        boolean isPosted = OtpNotifier.showOtp(this, plainCode);
++        if (!isPosted) {
++            new AlertDialog.Builder(this)
++                    .setTitle("Mã OTP (giả lập SMS)")
++                    .setMessage("Thông báo bị tắt nên mã được hiển thị tại đây:\n\n" + plainCode)
++                    .setPositiveButton("Đã hiểu", null)
++                    .show();
++        }
++    }
++
++    private void showVerifyResult(Resource<OtpVerifyResult> resource) {
++        if (resource == null) {
++            return;
++        }
++
++        Resource.State state = resource.getState();
++
++        if (state == Resource.State.LOADING) {
++            progressBarOtp.setVisibility(View.VISIBLE);
++            buttonConfirmOtp.setEnabled(false);
++            return;
++        }
++
++        progressBarOtp.setVisibility(View.GONE);
++
++        if (state == Resource.State.ERROR) {
++            showError(resource.getMessage());
++            buttonConfirmOtp.setEnabled(isCodeUsable);
++            return;
++        }
++
++        OtpVerifyResult result = resource.getData();
++        if (result == null) {
++            return;
++        }
++
++        OtpPolicy.VerifyOutcome outcome = result.getOutcome();
++
++        if (outcome == OtpPolicy.VerifyOutcome.ACCEPTED) {
++            finishWithSuccess();
++            return;
++        }
++
++        if (outcome == OtpPolicy.VerifyOutcome.WRONG_CODE) {
++            if (result.getAttemptsLeft() > 0) {
++                showError("Mã OTP không đúng. Bạn còn " + result.getAttemptsLeft() + " lần thử.");
++                buttonConfirmOtp.setEnabled(isCodeUsable);
++            } else {
++                markCodeUnusable("Bạn đã nhập sai quá "
++                        + OtpPolicy.MAXIMUM_ATTEMPTS + " lần. Mã đã bị huỷ, hãy gửi lại mã mới.");
++            }
++            return;
++        }
++
++        if (outcome == OtpPolicy.VerifyOutcome.EXPIRED) {
++            markCodeUnusable("Mã OTP đã hết hạn. Hãy gửi lại mã mới.");
++            return;
++        }
++
++        if (outcome == OtpPolicy.VerifyOutcome.TOO_MANY_ATTEMPTS) {
++            markCodeUnusable("Mã đã bị huỷ do nhập sai quá nhiều lần. Hãy gửi lại mã mới.");
++            return;
++        }
++
++        markCodeUnusable("Mã OTP đã được sử dụng. Hãy gửi lại mã mới.");
++    }
++
++    private void submitCode() {
++        String enteredCode = "";
++        if (editTextOtp.getText() != null) {
++            enteredCode = editTextOtp.getText().toString().trim();
++        }
++
++        if (!OtpPolicy.isFormatValid(enteredCode)) {
++            showError("Vui lòng nhập đủ " + OtpPolicy.CODE_LENGTH + " chữ số");
++            return;
++        }
++
++        textViewError.setVisibility(View.GONE);
++        otpViewModel.verifyCode(enteredCode);
++    }
++
++    private void finishWithSuccess() {
++        cancelCountdown();
++        Intent resultIntent = new Intent();
++        resultIntent.putExtra(EXTRA_OTP_TX_REF, txRef);
++        setResult(RESULT_OK, resultIntent);
++        finish();
++    }
++
++    // ----- Đếm ngược -----
++
++    private void startCountdown(OtpSession session) {
++        cancelCountdown();
++
++        isCodeUsable = true;
++        buttonConfirmOtp.setEnabled(true);
++
++        final long expiresAtMillis = session.getExpiresAtMillis();
++        final long issuedAtMillis = session.getIssuedAtMillis();
++        long remainingMillis = expiresAtMillis - System.currentTimeMillis();
++
++        if (remainingMillis <= 0L) {
++            markCodeUnusable("Mã OTP đã hết hạn. Hãy gửi lại mã mới.");
++            return;
++        }
++
++        countDownTimer = new CountDownTimer(remainingMillis, 1000L) {
++            @Override
++            public void onTick(long millisUntilFinished) {
++                long secondsLeft = (millisUntilFinished + 999L) / 1000L;
++                textViewCountdown.setText("Mã hết hạn sau " + secondsLeft + " giây");
++                updateResendButton(issuedAtMillis);
++            }
++
++            @Override
++            public void onFinish() {
++                markCodeUnusable("Mã OTP đã hết hạn. Hãy gửi lại mã mới.");
++            }
++        };
++        countDownTimer.start();
++        updateResendButton(issuedAtMillis);
++    }
++
++    private void updateResendButton(long issuedAtMillis) {
++        long waitSeconds = OtpPolicy.resendWaitSeconds(issuedAtMillis, System.currentTimeMillis());
++        if (waitSeconds > 0L) {
++            buttonResendOtp.setEnabled(false);
++            buttonResendOtp.setText("Gửi lại mã (" + waitSeconds + "s)");
++        } else {
++            buttonResendOtp.setEnabled(true);
++            buttonResendOtp.setText("Gửi lại mã");
++        }
++    }
++
++    // Mã không dùng được nữa (hết hạn/bị huỷ): khoá nút xác nhận và cho gửi lại mã ngay.
++    private void markCodeUnusable(String message) {
++        cancelCountdown();
++        isCodeUsable = false;
++        buttonConfirmOtp.setEnabled(false);
++        buttonResendOtp.setEnabled(true);
++        buttonResendOtp.setText("Gửi lại mã");
++        textViewCountdown.setText("Mã không còn hiệu lực");
++        showError(message);
++    }
++
++    private void cancelCountdown() {
++        if (countDownTimer != null) {
++            countDownTimer.cancel();
++            countDownTimer = null;
++        }
++    }
++
++    private void showError(String message) {
++        textViewError.setText(message);
++        textViewError.setVisibility(View.VISIBLE);
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/ui/common/OtpViewModel.java b/app/src/main/java/com/example/finalprojectbankapp/ui/common/OtpViewModel.java
+new file mode 100644
+index 0000000..1fcf4bc
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/ui/common/OtpViewModel.java
+@@ -0,0 +1,122 @@
++package com.example.finalprojectbankapp.ui.common;
++
++import androidx.lifecycle.LiveData;
++import androidx.lifecycle.MutableLiveData;
++import androidx.lifecycle.ViewModel;
++
++import com.example.finalprojectbankapp.data.model.OtpSession;
++import com.example.finalprojectbankapp.data.model.OtpVerifyResult;
++import com.example.finalprojectbankapp.data.repository.AuthRepository;
++import com.example.finalprojectbankapp.data.repository.OtpRepository;
++import com.example.finalprojectbankapp.util.Resource;
++
++public class OtpViewModel extends ViewModel {
++
++    private final AuthRepository authRepository = new AuthRepository();
++    private final OtpRepository otpRepository = new OtpRepository();
++
++    private final MutableLiveData<Resource<OtpSession>> issueResult =
++            new MutableLiveData<Resource<OtpSession>>();
++    private final MutableLiveData<Resource<OtpVerifyResult>> verifyResult =
++            new MutableLiveData<Resource<OtpVerifyResult>>();
++
++    private OtpSession currentSession;
++
++    // Mã thật chỉ giữ để hiển thị thông báo đúng một lần (tránh hiện lại khi xoay màn hình).
++    private String pendingPlainCode;
++
++    private boolean isIssuing;
++    private boolean isVerifying;
++
++    public LiveData<Resource<OtpSession>> getIssueResult() {
++        return issueResult;
++    }
++
++    public LiveData<Resource<OtpVerifyResult>> getVerifyResult() {
++        return verifyResult;
++    }
++
++    public OtpSession getCurrentSession() {
++        return currentSession;
++    }
++
++    public boolean hasSession() {
++        return currentSession != null;
++    }
++
++    // Lấy mã cần hiển thị. Trả về null nếu đã hiển thị rồi.
++    public String consumePendingCode() {
++        String code = pendingPlainCode;
++        pendingPlainCode = null;
++        return code;
++    }
++
++    // Phát hành mã mới. Nếu đã có mã trước đó thì mã cũ bị vô hiệu hoá (gửi lại).
++    public void issueCode(String txRef) {
++        if (isIssuing) {
++            return;
++        }
++
++        String ownerUid = authRepository.getCurrentUserId();
++        if (ownerUid == null) {
++            issueResult.setValue(Resource.<OtpSession>error(
++                    "Phiên đăng nhập đã hết, vui lòng đăng nhập lại"));
++            return;
++        }
++
++        String previousOtpId = null;
++        if (currentSession != null) {
++            previousOtpId = currentSession.getOtpId();
++        }
++
++        isIssuing = true;
++        issueResult.setValue(Resource.<OtpSession>loading());
++
++        otpRepository.issue(ownerUid, txRef, previousOtpId, new OtpRepository.IssueCallback() {
++            @Override
++            public void onIssued(OtpSession session, String plainCode) {
++                isIssuing = false;
++                currentSession = session;
++                pendingPlainCode = plainCode;
++                issueResult.setValue(Resource.success(session));
++            }
++
++            @Override
++            public void onError(String message) {
++                isIssuing = false;
++                issueResult.setValue(Resource.<OtpSession>error(message));
++            }
++        });
++    }
++
++    public void verifyCode(String enteredCode) {
++        if (isVerifying) {
++            return;
++        }
++
++        String ownerUid = authRepository.getCurrentUserId();
++        if (ownerUid == null || currentSession == null) {
++            verifyResult.setValue(Resource.<OtpVerifyResult>error(
++                    "Chưa có mã OTP hợp lệ, vui lòng gửi lại mã"));
++            return;
++        }
++
++        isVerifying = true;
++        verifyResult.setValue(Resource.<OtpVerifyResult>loading());
++
++        otpRepository.verify(ownerUid, currentSession.getOtpId(), enteredCode,
++                new OtpRepository.VerifyCallback() {
++                    @Override
++                    public void onResult(OtpVerifyResult result) {
++                        isVerifying = false;
++                        verifyResult.setValue(Resource.success(result));
++                    }
++
++                    @Override
++                    public void onError(String message) {
++                        isVerifying = false;
++                        verifyResult.setValue(Resource.<OtpVerifyResult>error(message));
++                    }
++                });
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/ui/common/ScreenNavigator.java b/app/src/main/java/com/example/finalprojectbankapp/ui/common/ScreenNavigator.java
+index 437e8a7..f42d5f4 100644
+--- a/app/src/main/java/com/example/finalprojectbankapp/ui/common/ScreenNavigator.java
++++ b/app/src/main/java/com/example/finalprojectbankapp/ui/common/ScreenNavigator.java
+@@ -8,12 +8,16 @@ import com.example.finalprojectbankapp.ui.auth.LoginActivity;
+ import com.example.finalprojectbankapp.ui.customer.CustomerHomeActivity;
+ import com.example.finalprojectbankapp.ui.officer.OfficerHomeActivity;
+ import com.example.finalprojectbankapp.ui.customer.AccountDetailActivity;
++import com.example.finalprojectbankapp.ui.customer.DepositWithdrawActivity;
+ 
+ public class ScreenNavigator {
+ 
+     public static final String EXTRA_USER_EMAIL = "extra_user_email";
+     public static final String EXTRA_USER_ROLE = "extra_user_role";
+     public static final String EXTRA_ACCOUNT_NUMBER = "extra_account_number";
++    public static final String EXTRA_TRANSACTION_MODE = "extra_transaction_mode";
++    public static final String MODE_DEPOSIT = "deposit";
++    public static final String MODE_WITHDRAW = "withdraw";
+ 
+     private ScreenNavigator() {
+     }
+@@ -47,6 +51,16 @@ public class ScreenNavigator {
+         currentActivity.startActivity(detailIntent);
+     }
+ 
++    // Mở màn nạp hoặc rút tiền của một tài khoản checking.
++    public static void openDepositWithdrawScreen(Activity currentActivity,
++                                                 String accountNumber,
++                                                 String mode) {
++        Intent transactionIntent = new Intent(currentActivity, DepositWithdrawActivity.class);
++        transactionIntent.putExtra(EXTRA_ACCOUNT_NUMBER, accountNumber);
++        transactionIntent.putExtra(EXTRA_TRANSACTION_MODE, mode);
++        currentActivity.startActivity(transactionIntent);
++    }
++
+     public static void openLoginScreen(Activity currentActivity) {
+         Intent loginIntent = new Intent(currentActivity, LoginActivity.class);
+         startAsNewTask(currentActivity, loginIntent);
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/ui/customer/AccountDetailActivity.java b/app/src/main/java/com/example/finalprojectbankapp/ui/customer/AccountDetailActivity.java
+index aac2bdd..59341f2 100644
+--- a/app/src/main/java/com/example/finalprojectbankapp/ui/customer/AccountDetailActivity.java
++++ b/app/src/main/java/com/example/finalprojectbankapp/ui/customer/AccountDetailActivity.java
+@@ -38,6 +38,9 @@ public class AccountDetailActivity extends AppCompatActivity {
+     private ProgressBar progressBarDetail;
+     private MaterialButton buttonCopyAccountNumber;
+     private MaterialButton buttonToggleFrequency;
++    private View layoutCheckingActions;
++    private MaterialButton buttonDeposit;
++    private MaterialButton buttonWithdraw;
+ 
+     private AccountDetailViewModel accountDetailViewModel;
+     private MortgageDetailViewModel mortgageDetailViewModel;
+@@ -95,6 +98,32 @@ public class AccountDetailActivity extends AppCompatActivity {
+                 }
+         );
+ 
++        buttonDeposit.setOnClickListener(
++                new View.OnClickListener() {
++                    @Override
++                    public void onClick(View view) {
++                        ScreenNavigator.openDepositWithdrawScreen(
++                                AccountDetailActivity.this,
++                                accountNumber,
++                                ScreenNavigator.MODE_DEPOSIT
++                        );
++                    }
++                }
++        );
++
++        buttonWithdraw.setOnClickListener(
++                new View.OnClickListener() {
++                    @Override
++                    public void onClick(View view) {
++                        ScreenNavigator.openDepositWithdrawScreen(
++                                AccountDetailActivity.this,
++                                accountNumber,
++                                ScreenNavigator.MODE_WITHDRAW
++                        );
++                    }
++                }
++        );
++
+         buttonToggleFrequency.setOnClickListener(
+                 new View.OnClickListener() {
+                     @Override
+@@ -126,6 +155,9 @@ public class AccountDetailActivity extends AppCompatActivity {
+         progressBarDetail = findViewById(R.id.progressBarDetail);
+         buttonCopyAccountNumber = findViewById(R.id.buttonCopyAccountNumber);
+         buttonToggleFrequency = findViewById(R.id.buttonToggleFrequency);
++        layoutCheckingActions = findViewById(R.id.layoutCheckingActions);
++        buttonDeposit = findViewById(R.id.buttonDeposit);
++        buttonWithdraw = findViewById(R.id.buttonWithdraw);
+     }
+ 
+     private void observeAccount() {
+@@ -208,6 +240,14 @@ public class AccountDetailActivity extends AppCompatActivity {
+                 )
+         );
+ 
++        boolean canDepositOrWithdraw = Account.TYPE_CHECKING.equals(type)
++                && Account.STATUS_ACTIVE.equals(account.getStatus());
++        if (canDepositOrWithdraw) {
++            layoutCheckingActions.setVisibility(View.VISIBLE);
++        } else {
++            layoutCheckingActions.setVisibility(View.GONE);
++        }
++
+         StringBuilder stringBuilder = new StringBuilder();
+ 
+         if (Account.STATUS_CLOSED.equals(account.getStatus())) {
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/ui/customer/DepositWithdrawActivity.java b/app/src/main/java/com/example/finalprojectbankapp/ui/customer/DepositWithdrawActivity.java
+new file mode 100644
+index 0000000..0000aca
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/ui/customer/DepositWithdrawActivity.java
+@@ -0,0 +1,272 @@
++package com.example.finalprojectbankapp.ui.customer;
++
++import android.content.Intent;
++import android.os.Bundle;
++import android.view.View;
++import android.widget.ProgressBar;
++import android.widget.TextView;
++
++import androidx.activity.result.ActivityResult;
++import androidx.activity.result.ActivityResultCallback;
++import androidx.activity.result.ActivityResultLauncher;
++import androidx.activity.result.contract.ActivityResultContracts;
++import androidx.appcompat.app.ActionBar;
++import androidx.appcompat.app.AlertDialog;
++import androidx.appcompat.app.AppCompatActivity;
++import androidx.lifecycle.Observer;
++import androidx.lifecycle.ViewModelProvider;
++
++import android.content.DialogInterface;
++
++import com.example.finalprojectbankapp.R;
++import com.example.finalprojectbankapp.data.model.TransactionReceipt;
++import com.example.finalprojectbankapp.ui.common.OtpActivity;
++import com.example.finalprojectbankapp.ui.common.ScreenNavigator;
++import com.example.finalprojectbankapp.util.DateTimeUtil;
++import com.example.finalprojectbankapp.util.MoneyFormatter;
++import com.example.finalprojectbankapp.util.Resource;
++import com.example.finalprojectbankapp.util.TransactionValidator;
++import com.google.android.material.button.MaterialButton;
++import com.google.android.material.textfield.TextInputEditText;
++import com.google.android.material.textfield.TextInputLayout;
++
++import java.util.Date;
++
++// Nạp / rút tiền cho tài khoản checking: form -> xác nhận -> OTP -> commit -> biên lai.
++public class DepositWithdrawActivity extends AppCompatActivity {
++
++    private TextView textViewAccountInfo;
++    private TextView textViewError;
++    private TextInputLayout textInputLayoutAmount;
++    private TextInputEditText editTextAmount;
++    private TextInputEditText editTextDescription;
++    private ProgressBar progressBarTransaction;
++    private MaterialButton buttonContinue;
++
++    private DepositWithdrawViewModel viewModel;
++    private ActivityResultLauncher<Intent> otpLauncher;
++
++    private String accountNumber;
++    private boolean isDeposit;
++
++    @Override
++    protected void onCreate(Bundle savedInstanceState) {
++        super.onCreate(savedInstanceState);
++
++        accountNumber = getIntent().getStringExtra(ScreenNavigator.EXTRA_ACCOUNT_NUMBER);
++        String mode = getIntent().getStringExtra(ScreenNavigator.EXTRA_TRANSACTION_MODE);
++
++        if (accountNumber == null || mode == null) {
++            finish();
++            return;
++        }
++
++        isDeposit = ScreenNavigator.MODE_DEPOSIT.equals(mode);
++
++        setContentView(R.layout.activity_deposit_withdraw);
++        if (isDeposit) {
++            setTitle("Nạp tiền");
++        } else {
++            setTitle("Rút tiền");
++        }
++
++        ActionBar actionBar = getSupportActionBar();
++        if (actionBar != null) {
++            actionBar.setDisplayHomeAsUpEnabled(true);
++        }
++
++        findViews();
++
++        textViewAccountInfo.setText("Tài khoản: " + accountNumber);
++        if (isDeposit) {
++            buttonContinue.setText("Tiếp tục nạp tiền");
++        } else {
++            buttonContinue.setText("Tiếp tục rút tiền");
++        }
++
++        viewModel = new ViewModelProvider(this).get(DepositWithdrawViewModel.class);
++
++        otpLauncher = registerForActivityResult(
++                new ActivityResultContracts.StartActivityForResult(),
++                new ActivityResultCallback<ActivityResult>() {
++                    @Override
++                    public void onActivityResult(ActivityResult result) {
++                        handleOtpResult(result);
++                    }
++                }
++        );
++
++        viewModel.getCommitResult().observe(this, new Observer<Resource<TransactionReceipt>>() {
++            @Override
++            public void onChanged(Resource<TransactionReceipt> resource) {
++                showCommitResult(resource);
++            }
++        });
++
++        buttonContinue.setOnClickListener(new View.OnClickListener() {
++            @Override
++            public void onClick(View view) {
++                onContinueClicked();
++            }
++        });
++    }
++
++    @Override
++    public boolean onSupportNavigateUp() {
++        finish();
++        return true;
++    }
++
++    private void findViews() {
++        textViewAccountInfo = findViewById(R.id.textViewAccountInfo);
++        textViewError = findViewById(R.id.textViewTransactionError);
++        textInputLayoutAmount = findViewById(R.id.textInputLayoutAmount);
++        editTextAmount = findViewById(R.id.editTextAmount);
++        editTextDescription = findViewById(R.id.editTextDescription);
++        progressBarTransaction = findViewById(R.id.progressBarTransaction);
++        buttonContinue = findViewById(R.id.buttonContinueTransaction);
++    }
++
++    private void onContinueClicked() {
++        textViewError.setVisibility(View.GONE);
++        textInputLayoutAmount.setError(null);
++
++        String amountText = "";
++        if (editTextAmount.getText() != null) {
++            amountText = editTextAmount.getText().toString();
++        }
++
++        long amount = MoneyFormatter.parseAmount(amountText);
++        if (amount == MoneyFormatter.INVALID_AMOUNT) {
++            textInputLayoutAmount.setError("Số tiền không hợp lệ");
++            return;
++        }
++
++        String amountError = TransactionValidator.validateAmount(amount);
++        if (amountError != null) {
++            textInputLayoutAmount.setError(amountError);
++            return;
++        }
++
++        String description = "";
++        if (editTextDescription.getText() != null) {
++            description = editTextDescription.getText().toString().trim();
++        }
++
++        showConfirmDialog(amount, description);
++    }
++
++    private void showConfirmDialog(final long amount, final String description) {
++        String actionLabel = "Rút tiền";
++        if (isDeposit) {
++            actionLabel = "Nạp tiền";
++        }
++
++        String message = actionLabel + " " + MoneyFormatter.formatVnd(amount)
++                + "\nTài khoản: " + accountNumber;
++        if (!description.isEmpty()) {
++            message = message + "\nNội dung: " + description;
++        }
++
++        new AlertDialog.Builder(this)
++                .setTitle("Xác nhận giao dịch")
++                .setMessage(message)
++                .setNegativeButton("Huỷ", null)
++                .setPositiveButton("Xác nhận", new DialogInterface.OnClickListener() {
++                    @Override
++                    public void onClick(DialogInterface dialog, int which) {
++                        startOtp(amount, description);
++                    }
++                })
++                .show();
++    }
++
++    private void startOtp(long amount, String description) {
++        String txRef = viewModel.prepare(accountNumber, isDeposit, amount, description);
++
++        String actionLabel = "Rút tiền";
++        if (isDeposit) {
++            actionLabel = "Nạp tiền";
++        }
++
++        Intent otpIntent = new Intent(this, OtpActivity.class);
++        otpIntent.putExtra(OtpActivity.EXTRA_OTP_TX_REF, txRef);
++        otpIntent.putExtra(OtpActivity.EXTRA_OTP_SUMMARY,
++                actionLabel + " " + MoneyFormatter.formatVnd(amount));
++        otpLauncher.launch(otpIntent);
++    }
++
++    // Chỉ khi OTP đúng (RESULT_OK) mới được commit giao dịch.
++    private void handleOtpResult(ActivityResult result) {
++        if (result.getResultCode() != RESULT_OK || result.getData() == null) {
++            textViewError.setText("Giao dịch đã bị huỷ vì chưa xác thực OTP");
++            textViewError.setVisibility(View.VISIBLE);
++            return;
++        }
++
++        String verifiedTxRef = result.getData().getStringExtra(OtpActivity.EXTRA_OTP_TX_REF);
++        viewModel.commitAfterOtp(verifiedTxRef);
++    }
++
++    private void showCommitResult(Resource<TransactionReceipt> resource) {
++        if (resource == null) {
++            return;
++        }
++
++        Resource.State state = resource.getState();
++
++        if (state == Resource.State.LOADING) {
++            progressBarTransaction.setVisibility(View.VISIBLE);
++            buttonContinue.setEnabled(false);
++            textViewError.setVisibility(View.GONE);
++            return;
++        }
++
++        progressBarTransaction.setVisibility(View.GONE);
++        buttonContinue.setEnabled(true);
++
++        if (state == Resource.State.ERROR) {
++            textViewError.setText(resource.getMessage());
++            textViewError.setVisibility(View.VISIBLE);
++            return;
++        }
++
++        TransactionReceipt receipt = resource.getData();
++        if (receipt != null) {
++            showReceiptDialog(receipt);
++        }
++    }
++
++    // Biên lai tạm thời bằng hộp thoại. Việc 27 sẽ thay bằng màn biên lai dùng chung.
++    private void showReceiptDialog(TransactionReceipt receipt) {
++        String title = "Rút tiền thành công";
++        if (isDeposit) {
++            title = "Nạp tiền thành công";
++        }
++
++        StringBuilder stringBuilder = new StringBuilder();
++        stringBuilder.append("Mã giao dịch: ").append(receipt.getReferenceCode()).append("\n");
++        stringBuilder.append("Thời gian: ")
++                .append(DateTimeUtil.formatDateTime(new Date())).append("\n");
++        stringBuilder.append("Tài khoản: ").append(receipt.getAccountNumber()).append("\n");
++        stringBuilder.append("Số tiền: ").append(MoneyFormatter.formatVnd(receipt.getAmount()))
++                .append("\n");
++        stringBuilder.append("Số dư sau giao dịch: ")
++                .append(MoneyFormatter.formatVnd(receipt.getBalanceAfter()));
++        if (receipt.getDescription() != null && !receipt.getDescription().isEmpty()) {
++            stringBuilder.append("\nNội dung: ").append(receipt.getDescription());
++        }
++
++        new AlertDialog.Builder(this)
++                .setTitle(title)
++                .setMessage(stringBuilder.toString())
++                .setCancelable(false)
++                .setPositiveButton("Đóng", new DialogInterface.OnClickListener() {
++                    @Override
++                    public void onClick(DialogInterface dialog, int which) {
++                        finish();
++                    }
++                })
++                .show();
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/ui/customer/DepositWithdrawViewModel.java b/app/src/main/java/com/example/finalprojectbankapp/ui/customer/DepositWithdrawViewModel.java
+new file mode 100644
+index 0000000..ffd2711
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/ui/customer/DepositWithdrawViewModel.java
+@@ -0,0 +1,106 @@
++package com.example.finalprojectbankapp.ui.customer;
++
++import androidx.lifecycle.LiveData;
++import androidx.lifecycle.MutableLiveData;
++import androidx.lifecycle.ViewModel;
++
++import com.example.finalprojectbankapp.data.model.TransactionReceipt;
++import com.example.finalprojectbankapp.data.model.TransactionRecord;
++import com.example.finalprojectbankapp.data.repository.AuthRepository;
++import com.example.finalprojectbankapp.data.repository.TransactionRepository;
++import com.example.finalprojectbankapp.util.Resource;
++
++import java.util.UUID;
++
++// Giữ giao dịch đang chờ OTP. Giao dịch CHỈ được thực hiện qua commitAfterOtp(), và hàm này
++// chỉ chạy khi mã tham chiếu OTP trả về trùng với mã đã gửi đi: không có đường tắt nào khác.
++public class DepositWithdrawViewModel extends ViewModel {
++
++    private final AuthRepository authRepository = new AuthRepository();
++    private final TransactionRepository transactionRepository = new TransactionRepository();
++
++    private final MutableLiveData<Resource<TransactionReceipt>> commitResult =
++            new MutableLiveData<Resource<TransactionReceipt>>();
++
++    private String pendingTxRef;
++    private String pendingAccountNumber;
++    private boolean pendingIsDeposit;
++    private long pendingAmount;
++    private String pendingDescription;
++
++    private boolean isCommitting;
++
++    public LiveData<Resource<TransactionReceipt>> getCommitResult() {
++        return commitResult;
++    }
++
++    // Ghi nhớ giao dịch và trả về mã tham chiếu để gửi sang màn OTP.
++    public String prepare(String accountNumber,
++                          boolean isDeposit,
++                          long amount,
++                          String description) {
++        pendingTxRef = UUID.randomUUID().toString();
++        pendingAccountNumber = accountNumber;
++        pendingIsDeposit = isDeposit;
++        pendingAmount = amount;
++        pendingDescription = description;
++        return pendingTxRef;
++    }
++
++    // Gọi khi màn OTP trả về RESULT_OK. Từ chối nếu mã tham chiếu không khớp giao dịch đang chờ.
++    public void commitAfterOtp(String verifiedTxRef) {
++        if (isCommitting) {
++            return;
++        }
++        if (pendingTxRef == null || !pendingTxRef.equals(verifiedTxRef)) {
++            commitResult.setValue(Resource.<TransactionReceipt>error(
++                    "Không có giao dịch nào đang chờ xác thực"));
++            return;
++        }
++
++        String ownerUid = authRepository.getCurrentUserId();
++        if (ownerUid == null) {
++            commitResult.setValue(Resource.<TransactionReceipt>error(
++                    "Phiên đăng nhập đã hết, vui lòng đăng nhập lại"));
++            return;
++        }
++
++        final String accountNumber = pendingAccountNumber;
++        final long amount = pendingAmount;
++        final String description = pendingDescription;
++        final boolean isDeposit = pendingIsDeposit;
++
++        // Mỗi mã OTP chỉ được dùng cho một lần commit.
++        pendingTxRef = null;
++        isCommitting = true;
++        commitResult.setValue(Resource.<TransactionReceipt>loading());
++
++        TransactionRepository.TransactionCallback callback =
++                new TransactionRepository.TransactionCallback() {
++                    @Override
++                    public void onSuccess(String referenceCode, long balanceAfter) {
++                        isCommitting = false;
++                        String type = TransactionRecord.TYPE_WITHDRAW;
++                        if (isDeposit) {
++                            type = TransactionRecord.TYPE_DEPOSIT;
++                        }
++                        TransactionReceipt receipt = new TransactionReceipt(
++                                referenceCode, type, accountNumber,
++                                amount, balanceAfter, description);
++                        commitResult.setValue(Resource.success(receipt));
++                    }
++
++                    @Override
++                    public void onError(String message) {
++                        isCommitting = false;
++                        commitResult.setValue(Resource.<TransactionReceipt>error(message));
++                    }
++                };
++
++        if (isDeposit) {
++            transactionRepository.deposit(ownerUid, accountNumber, amount, description, callback);
++        } else {
++            transactionRepository.withdraw(ownerUid, accountNumber, amount, description, callback);
++        }
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/util/OtpNotifier.java b/app/src/main/java/com/example/finalprojectbankapp/util/OtpNotifier.java
+new file mode 100644
+index 0000000..8be46e0
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/util/OtpNotifier.java
+@@ -0,0 +1,75 @@
++package com.example.finalprojectbankapp.util;
++
++import android.Manifest;
++import android.app.NotificationChannel;
++import android.app.NotificationManager;
++import android.content.Context;
++import android.content.pm.PackageManager;
++import android.os.Build;
++
++import androidx.core.app.NotificationCompat;
++import androidx.core.app.NotificationManagerCompat;
++import androidx.core.content.ContextCompat;
++
++// Hiển thị mã OTP bằng thông báo hệ thống để giả lập tin nhắn SMS.
++public class OtpNotifier {
++
++    public static final String CHANNEL_ID = "otp_channel";
++    private static final String CHANNEL_NAME = "OTP";
++    private static final int NOTIFICATION_ID = 1001;
++
++    private OtpNotifier() {
++    }
++
++    // Android 13+ cần quyền POST_NOTIFICATIONS; các bản thấp hơn luôn được phép.
++    public static boolean needsNotificationPermission() {
++        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
++    }
++
++    public static boolean hasNotificationPermission(Context context) {
++        if (!needsNotificationPermission()) {
++            return true;
++        }
++        return ContextCompat.checkSelfPermission(context,
++                Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
++    }
++
++    // Trả về true nếu đã đăng thông báo, false nếu không có quyền hoặc người dùng tắt thông báo.
++    public static boolean showOtp(Context context, String code) {
++        if (!hasNotificationPermission(context)) {
++            return false;
++        }
++
++        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(context);
++        if (!notificationManager.areNotificationsEnabled()) {
++            return false;
++        }
++
++        createChannelIfNeeded(context);
++
++        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
++                .setSmallIcon(android.R.drawable.ic_dialog_info)
++                .setContentTitle("Mã OTP giao dịch")
++                .setContentText("Mã của bạn là " + code + ". Hiệu lực 60 giây, không chia sẻ cho ai.")
++                .setStyle(new NotificationCompat.BigTextStyle()
++                        .bigText("Mã của bạn là " + code + ". Hiệu lực 60 giây, không chia sẻ cho ai."))
++                .setPriority(NotificationCompat.PRIORITY_HIGH)
++                .setAutoCancel(true);
++
++        notificationManager.notify(NOTIFICATION_ID, builder.build());
++        return true;
++    }
++
++    private static void createChannelIfNeeded(Context context) {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
++            return;
++        }
++        NotificationChannel channel = new NotificationChannel(
++                CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
++        channel.setDescription("Mã xác thực giao dịch (giả lập SMS)");
++        NotificationManager manager = context.getSystemService(NotificationManager.class);
++        if (manager != null) {
++            manager.createNotificationChannel(channel);
++        }
++    }
++}
+diff --git a/app/src/main/java/com/example/finalprojectbankapp/util/OtpPolicy.java b/app/src/main/java/com/example/finalprojectbankapp/util/OtpPolicy.java
+new file mode 100644
+index 0000000..c5c826f
+--- /dev/null
++++ b/app/src/main/java/com/example/finalprojectbankapp/util/OtpPolicy.java
+@@ -0,0 +1,88 @@
++package com.example.finalprojectbankapp.util;
++
++import java.security.SecureRandom;
++
++// Quy tắc OTP thuần Java (không phụ thuộc Firebase/Android) để dễ kiểm thử.
++// OtpRepository dùng lớp này để quyết định một lần nhập mã là đúng, sai, hết hạn...
++public class OtpPolicy {
++
++    public static final int CODE_LENGTH = 6;
++    public static final long EXPIRY_MILLIS = 60000L;
++    public static final long RESEND_COOLDOWN_MILLIS = 30000L;
++    public static final int MAXIMUM_ATTEMPTS = 3;
++
++    public enum VerifyOutcome {
++        ACCEPTED,
++        WRONG_CODE,
++        EXPIRED,
++        ALREADY_USED,
++        TOO_MANY_ATTEMPTS
++    }
++
++    private OtpPolicy() {
++    }
++
++    // Sinh mã 6 chữ số bằng SecureRandom (giữ cả số 0 đứng đầu).
++    public static String generateCode() {
++        SecureRandom secureRandom = new SecureRandom();
++        StringBuilder stringBuilder = new StringBuilder();
++        for (int index = 0; index < CODE_LENGTH; index++) {
++            stringBuilder.append(secureRandom.nextInt(10));
++        }
++        return stringBuilder.toString();
++    }
++
++    // Mã nhập vào phải đúng 6 chữ số.
++    public static boolean isFormatValid(String code) {
++        if (code == null || code.length() != CODE_LENGTH) {
++            return false;
++        }
++        for (int index = 0; index < code.length(); index++) {
++            char character = code.charAt(index);
++            if (character < '0' || character > '9') {
++                return false;
++            }
++        }
++        return true;
++    }
++
++    // Quyết định kết quả một lần nhập mã. Thứ tự kiểm tra:
++    // đã dùng -> sai quá số lần -> hết hạn -> sai mã -> chấp nhận.
++    public static VerifyOutcome evaluate(boolean codeMatches,
++                                         boolean alreadyUsed,
++                                         long expiresAtMillis,
++                                         long nowMillis,
++                                         long attemptsBefore) {
++        if (alreadyUsed) {
++            return VerifyOutcome.ALREADY_USED;
++        }
++        if (attemptsBefore >= MAXIMUM_ATTEMPTS) {
++            return VerifyOutcome.TOO_MANY_ATTEMPTS;
++        }
++        if (nowMillis > expiresAtMillis) {
++            return VerifyOutcome.EXPIRED;
++        }
++        if (!codeMatches) {
++            return VerifyOutcome.WRONG_CODE;
++        }
++        return VerifyOutcome.ACCEPTED;
++    }
++
++    // Số lần còn được thử sau một lần nhập sai.
++    public static int attemptsLeftAfterWrongCode(long attemptsBefore) {
++        long left = MAXIMUM_ATTEMPTS - (attemptsBefore + 1L);
++        if (left < 0L) {
++            return 0;
++        }
++        return (int) left;
++    }
++
++    // Số giây còn phải chờ trước khi được gửi lại mã (0 nghĩa là gửi lại được ngay).
++    public static long resendWaitSeconds(long lastSentAtMillis, long nowMillis) {
++        long remainingMillis = RESEND_COOLDOWN_MILLIS - (nowMillis - lastSentAtMillis);
++        if (remainingMillis <= 0L) {
++            return 0L;
++        }
++        return (remainingMillis + 999L) / 1000L;
++    }
++}
+diff --git a/app/src/main/res/layout/activity_account_detail.xml b/app/src/main/res/layout/activity_account_detail.xml
+index 891abb0..e50e5a4 100644
+--- a/app/src/main/res/layout/activity_account_detail.xml
++++ b/app/src/main/res/layout/activity_account_detail.xml
+@@ -62,6 +62,32 @@
+             android:text="Xem theo chu kỳ 2 tuần"
+             android:visibility="gone" />
+ 
++        <LinearLayout
++            android:id="@+id/layoutCheckingActions"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="16dp"
++            android:orientation="horizontal"
++            android:visibility="gone">
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/buttonDeposit"
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_marginEnd="8dp"
++                android:layout_weight="1"
++                android:text="Nạp tiền" />
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/buttonWithdraw"
++                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="8dp"
++                android:layout_weight="1"
++                android:text="Rút tiền" />
++        </LinearLayout>
++
+         <TextView
+             android:id="@+id/textViewExtra"
+             android:layout_width="match_parent"
+diff --git a/app/src/main/res/layout/activity_deposit_withdraw.xml b/app/src/main/res/layout/activity_deposit_withdraw.xml
+new file mode 100644
+index 0000000..fcda52d
+--- /dev/null
++++ b/app/src/main/res/layout/activity_deposit_withdraw.xml
+@@ -0,0 +1,78 @@
++<?xml version="1.0" encoding="utf-8"?>
++<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:fillViewport="true">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:padding="24dp">
++
++        <TextView
++            android:id="@+id/textViewAccountInfo"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:textSize="16sp"
++            android:textStyle="bold" />
++
++        <com.google.android.material.textfield.TextInputLayout
++            android:id="@+id/textInputLayoutAmount"
++            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="24dp"
++            android:hint="Số tiền (VND)">
++
++            <com.google.android.material.textfield.TextInputEditText
++                android:id="@+id/editTextAmount"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:inputType="number"
++                android:maxLength="15"
++                android:maxLines="1" />
++        </com.google.android.material.textfield.TextInputLayout>
++
++        <com.google.android.material.textfield.TextInputLayout
++            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="12dp"
++            android:hint="Nội dung (không bắt buộc)">
++
++            <com.google.android.material.textfield.TextInputEditText
++                android:id="@+id/editTextDescription"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:inputType="text"
++                android:maxLength="100"
++                android:maxLines="1" />
++        </com.google.android.material.textfield.TextInputLayout>
++
++        <TextView
++            android:id="@+id/textViewTransactionError"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="12dp"
++            android:textColor="#D32F2F"
++            android:textSize="14sp"
++            android:visibility="gone" />
++
++        <ProgressBar
++            android:id="@+id/progressBarTransaction"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_gravity="center_horizontal"
++            android:layout_marginTop="12dp"
++            android:visibility="gone" />
++
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/buttonContinueTransaction"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="24dp"
++            android:text="Tiếp tục" />
++
++    </LinearLayout>
++</ScrollView>
+diff --git a/app/src/main/res/layout/activity_otp.xml b/app/src/main/res/layout/activity_otp.xml
+new file mode 100644
+index 0000000..288ce8c
+--- /dev/null
++++ b/app/src/main/res/layout/activity_otp.xml
+@@ -0,0 +1,98 @@
++<?xml version="1.0" encoding="utf-8"?>
++<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:fillViewport="true">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:padding="24dp">
++
++        <TextView
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:text="Nhập mã OTP"
++            android:textSize="22sp"
++            android:textStyle="bold" />
++
++        <TextView
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="8dp"
++            android:text="Mã gồm 6 chữ số đã được gửi qua thông báo trên thiết bị của bạn."
++            android:textSize="14sp" />
++
++        <TextView
++            android:id="@+id/textViewOtpSummary"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="16dp"
++            android:lineSpacingExtra="4dp"
++            android:textSize="16sp"
++            android:textStyle="bold" />
++
++        <com.google.android.material.textfield.TextInputLayout
++            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="24dp"
++            android:hint="Mã OTP">
++
++            <com.google.android.material.textfield.TextInputEditText
++                android:id="@+id/editTextOtp"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:gravity="center"
++                android:inputType="number"
++                android:letterSpacing="0.4"
++                android:maxLength="6"
++                android:maxLines="1"
++                android:textSize="24sp" />
++        </com.google.android.material.textfield.TextInputLayout>
++
++        <TextView
++            android:id="@+id/textViewOtpCountdown"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="12dp"
++            android:gravity="center"
++            android:textSize="14sp" />
++
++        <TextView
++            android:id="@+id/textViewOtpError"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="12dp"
++            android:textColor="#D32F2F"
++            android:textSize="14sp"
++            android:visibility="gone" />
++
++        <ProgressBar
++            android:id="@+id/progressBarOtp"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_gravity="center_horizontal"
++            android:layout_marginTop="12dp"
++            android:visibility="gone" />
++
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/buttonConfirmOtp"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="24dp"
++            android:enabled="false"
++            android:text="Xác nhận" />
++
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/buttonResendOtp"
++            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="8dp"
++            android:enabled="false"
++            android:text="Gửi lại mã" />
++
++    </LinearLayout>
++</ScrollView>
+diff --git a/app/src/test/java/com/example/finalprojectbankapp/util/OtpPolicyTest.java b/app/src/test/java/com/example/finalprojectbankapp/util/OtpPolicyTest.java
+new file mode 100644
+index 0000000..65636f7
+--- /dev/null
++++ b/app/src/test/java/com/example/finalprojectbankapp/util/OtpPolicyTest.java
+@@ -0,0 +1,79 @@
++package com.example.finalprojectbankapp.util;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertFalse;
++import static org.junit.Assert.assertTrue;
++
++import org.junit.Test;
++
++public class OtpPolicyTest {
++
++    private static final long NOW = 1000000L;
++    private static final long NOT_EXPIRED = NOW + 30000L;
++    private static final long EXPIRED = NOW - 1L;
++
++    @Test
++    public void generateCode_hasSixDigits() {
++        for (int round = 0; round < 200; round++) {
++            String code = OtpPolicy.generateCode();
++            assertTrue(OtpPolicy.isFormatValid(code));
++        }
++    }
++
++    @Test
++    public void isFormatValid_rejectsBadInput() {
++        assertFalse(OtpPolicy.isFormatValid(null));
++        assertFalse(OtpPolicy.isFormatValid(""));
++        assertFalse(OtpPolicy.isFormatValid("12345"));
++        assertFalse(OtpPolicy.isFormatValid("1234567"));
++        assertFalse(OtpPolicy.isFormatValid("12a456"));
++        assertTrue(OtpPolicy.isFormatValid("012345"));
++    }
++
++    @Test
++    public void evaluate_correctFreshCode_isAccepted() {
++        assertEquals(OtpPolicy.VerifyOutcome.ACCEPTED,
++                OtpPolicy.evaluate(true, false, NOT_EXPIRED, NOW, 0L));
++    }
++
++    @Test
++    public void evaluate_wrongCode_isRejected() {
++        assertEquals(OtpPolicy.VerifyOutcome.WRONG_CODE,
++                OtpPolicy.evaluate(false, false, NOT_EXPIRED, NOW, 0L));
++    }
++
++    @Test
++    public void evaluate_expiredCode_isRejectedEvenIfCorrect() {
++        assertEquals(OtpPolicy.VerifyOutcome.EXPIRED,
++                OtpPolicy.evaluate(true, false, EXPIRED, NOW, 0L));
++    }
++
++    @Test
++    public void evaluate_reusedCode_isRejected() {
++        assertEquals(OtpPolicy.VerifyOutcome.ALREADY_USED,
++                OtpPolicy.evaluate(true, true, NOT_EXPIRED, NOW, 0L));
++    }
++
++    @Test
++    public void evaluate_afterThreeWrongAttempts_isCancelledEvenIfCorrect() {
++        assertEquals(OtpPolicy.VerifyOutcome.TOO_MANY_ATTEMPTS,
++                OtpPolicy.evaluate(true, false, NOT_EXPIRED, NOW, 3L));
++    }
++
++    @Test
++    public void attemptsLeftAfterWrongCode_countsDown() {
++        assertEquals(2, OtpPolicy.attemptsLeftAfterWrongCode(0L));
++        assertEquals(1, OtpPolicy.attemptsLeftAfterWrongCode(1L));
++        assertEquals(0, OtpPolicy.attemptsLeftAfterWrongCode(2L));
++        assertEquals(0, OtpPolicy.attemptsLeftAfterWrongCode(5L));
++    }
++
++    @Test
++    public void resendWaitSeconds_followsCooldown() {
++        assertEquals(30L, OtpPolicy.resendWaitSeconds(NOW, NOW));
++        assertEquals(15L, OtpPolicy.resendWaitSeconds(NOW, NOW + 15000L));
++        assertEquals(1L, OtpPolicy.resendWaitSeconds(NOW, NOW + 29500L));
++        assertEquals(0L, OtpPolicy.resendWaitSeconds(NOW, NOW + 30000L));
++        assertEquals(0L, OtpPolicy.resendWaitSeconds(NOW, NOW + 90000L));
++    }
++}
+diff --git a/firestore.rules b/firestore.rules
+index 132bec2..d444521 100644
+--- a/firestore.rules
++++ b/firestore.rules
+@@ -69,6 +69,16 @@ service cloud.firestore {
+       allow update, delete: if false;
+     }
+ 
++    match /otp_codes/{otpId} {
++      // OTP chỉ chủ sở hữu được đọc/tạo; chỉ được sửa số lần sai và cờ đã dùng.
++      allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
++      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
++      allow update: if isSignedIn()
++        && resource.data.ownerUid == request.auth.uid
++        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attempts', 'used']);
++      allow delete: if false;
++    }
++
+     match /config/{configId} {
+       allow read: if isSignedIn();
+       allow write: if isOfficer();

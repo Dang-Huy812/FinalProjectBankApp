@@ -1,0 +1,389 @@
+package com.example.finalprojectbankapp.data.repository;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.example.finalprojectbankapp.data.model.Account;
+import com.example.finalprojectbankapp.data.model.TransactionRecord;
+import com.example.finalprojectbankapp.util.DateTimeUtil;
+import com.example.finalprojectbankapp.util.TransactionValidator;
+import com.google.android.gms.tasks.OnFailureListener;
+import com.google.android.gms.tasks.OnSuccessListener;
+import com.google.firebase.FirebaseNetworkException;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.Transaction;
+
+import java.security.SecureRandom;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
+
+// Lõi giao dịch tiền (việc 21). Mọi thay đổi số dư đều chạy trong runTransaction,
+// ĐỌC HẾT TRƯỚC rồi mới GHI.
+//
+// QUY TẮC BẢO MẬT (việc 23): giao dịch CHỈ được commit sau khi OTP xác thực thành công.
+// Vì vậy các hàm công khai ở đây chỉ được gọi từ luồng thanh toán dùng chung (OtpFlow/PaymentFlow),
+// tuyệt đối không gọi trực tiếp từ Activity.
+public class TransactionRepository {
+
+    private static final String COLLECTION_ACCOUNTS = "accounts";
+    private static final String COLLECTION_TRANSACTIONS = "transactions";
+    private static final String COLLECTION_CONFIG = "config";
+    private static final String DOCUMENT_LIMITS = "limits";
+    private static final String BANK_CODE_INTERNAL = "INTERNAL";
+
+    private final FirebaseFirestore firebaseFirestore = FirebaseFirestore.getInstance();
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public interface TransactionCallback {
+        void onSuccess(String referenceCode, long balanceAfter);
+
+        void onError(String message);
+    }
+
+    // Nạp tiền vào tài khoản checking của chính mình.
+    public void deposit(final String ownerUid,
+                        final String accountNumber,
+                        final long amount,
+                        final String description,
+                        final TransactionCallback callback) {
+        runSingleAccountOperation(ownerUid, accountNumber, amount, description,
+                true, callback);
+    }
+
+    // Rút tiền từ tài khoản checking của chính mình.
+    public void withdraw(final String ownerUid,
+                         final String accountNumber,
+                         final long amount,
+                         final String description,
+                         final TransactionCallback callback) {
+        runSingleAccountOperation(ownerUid, accountNumber, amount, description,
+                false, callback);
+    }
+
+    // Chuyển tiền giữa hai tài khoản checking cùng ngân hàng.
+    // Trừ người gửi và cộng người nhận trong CÙNG một transaction, ghi 2 bản ghi lịch sử.
+    public void transferInternal(final String senderUid,
+                                 final String fromAccountNumber,
+                                 final String toAccountNumber,
+                                 final long amount,
+                                 final String description,
+                                 final TransactionCallback callback) {
+        String preCheckError = TransactionValidator.validateAmount(amount);
+        if (preCheckError == null) {
+            preCheckError = TransactionValidator.validateDifferentAccounts(
+                    fromAccountNumber, toAccountNumber);
+        }
+        if (preCheckError != null) {
+            callback.onError(preCheckError);
+            return;
+        }
+
+        final DocumentReference fromReference = firebaseFirestore
+                .collection(COLLECTION_ACCOUNTS).document(fromAccountNumber);
+        final DocumentReference toReference = firebaseFirestore
+                .collection(COLLECTION_ACCOUNTS).document(toAccountNumber);
+        final DocumentReference limitsReference = firebaseFirestore
+                .collection(COLLECTION_CONFIG).document(DOCUMENT_LIMITS);
+
+        final DocumentReference debitRecordReference = firebaseFirestore
+                .collection(COLLECTION_TRANSACTIONS).document();
+        final DocumentReference creditRecordReference = firebaseFirestore
+                .collection(COLLECTION_TRANSACTIONS).document();
+
+        final String referenceCode = generateReferenceCode();
+        final String transferId = debitRecordReference.getId();
+
+        firebaseFirestore.runTransaction(new Transaction.Function<Long>() {
+            @Nullable
+            @Override
+            public Long apply(@NonNull Transaction transaction)
+                    throws FirebaseFirestoreException {
+                // 1. ĐỌC hết trước.
+                DocumentSnapshot fromSnapshot = transaction.get(fromReference);
+                DocumentSnapshot toSnapshot = transaction.get(toReference);
+                DocumentSnapshot limitsSnapshot = transaction.get(limitsReference);
+
+                // 2. KIỂM TRA.
+                requireActiveCheckingAccount(fromSnapshot, "Tài khoản nguồn");
+                requireOwner(fromSnapshot, senderUid);
+                requireActiveCheckingAccount(toSnapshot, "Tài khoản nhận");
+
+                long fromBalance = readLong(fromSnapshot, "balance");
+                long toBalance = readLong(toSnapshot, "balance");
+                String todayKey = DateTimeUtil.getTodayKey();
+                long spentToday = TransactionValidator.resolveSpentToday(
+                        fromSnapshot.getString("dailySpentDate"),
+                        fromSnapshot.getLong("dailySpentAmount"),
+                        todayKey);
+
+                String debitError = TransactionValidator.validateDebit(
+                        fromBalance, amount, 0L,
+                        readSingleLimit(limitsSnapshot),
+                        readDailyLimit(limitsSnapshot),
+                        spentToday);
+                if (debitError != null) {
+                    throw rejection(debitError);
+                }
+                if (toBalance > Long.MAX_VALUE - amount) {
+                    throw rejection("Tài khoản nhận không thể nhận thêm số tiền này");
+                }
+
+                long fromBalanceAfter = fromBalance - amount;
+                long toBalanceAfter = toBalance + amount;
+
+                // 3. GHI.
+                Map<String, Object> fromUpdates = new HashMap<String, Object>();
+                fromUpdates.put("balance", Long.valueOf(fromBalanceAfter));
+                fromUpdates.put("dailySpentDate", todayKey);
+                fromUpdates.put("dailySpentAmount", Long.valueOf(spentToday + amount));
+                transaction.update(fromReference, fromUpdates);
+
+                Map<String, Object> toUpdates = new HashMap<String, Object>();
+                toUpdates.put("balance", Long.valueOf(toBalanceAfter));
+                transaction.update(toReference, toUpdates);
+
+                transaction.set(debitRecordReference, buildRecordData(
+                        referenceCode, senderUid, fromAccountNumber,
+                        TransactionRecord.TYPE_TRANSFER_OUT,
+                        TransactionRecord.DIRECTION_DEBIT,
+                        amount, fromBalanceAfter, description,
+                        toAccountNumber, transferId));
+
+                transaction.set(creditRecordReference, buildRecordData(
+                        referenceCode, toSnapshot.getString("ownerUid"), toAccountNumber,
+                        TransactionRecord.TYPE_TRANSFER_IN,
+                        TransactionRecord.DIRECTION_CREDIT,
+                        amount, toBalanceAfter, description,
+                        fromAccountNumber, transferId));
+
+                return Long.valueOf(fromBalanceAfter);
+            }
+        }).addOnSuccessListener(new OnSuccessListener<Long>() {
+            @Override
+            public void onSuccess(Long balanceAfter) {
+                callback.onSuccess(referenceCode, balanceAfter.longValue());
+            }
+        }).addOnFailureListener(new OnFailureListener() {
+            @Override
+            public void onFailure(@NonNull Exception exception) {
+                callback.onError(translateError(exception));
+            }
+        });
+    }
+
+    // Nạp hoặc rút trên một tài khoản duy nhất.
+    private void runSingleAccountOperation(final String ownerUid,
+                                           final String accountNumber,
+                                           final long amount,
+                                           final String description,
+                                           final boolean isDeposit,
+                                           final TransactionCallback callback) {
+        String preCheckError = TransactionValidator.validateAmount(amount);
+        if (preCheckError != null) {
+            callback.onError(preCheckError);
+            return;
+        }
+
+        final DocumentReference accountReference = firebaseFirestore
+                .collection(COLLECTION_ACCOUNTS).document(accountNumber);
+        final DocumentReference limitsReference = firebaseFirestore
+                .collection(COLLECTION_CONFIG).document(DOCUMENT_LIMITS);
+        final DocumentReference recordReference = firebaseFirestore
+                .collection(COLLECTION_TRANSACTIONS).document();
+
+        final String referenceCode = generateReferenceCode();
+
+        firebaseFirestore.runTransaction(new Transaction.Function<Long>() {
+            @Nullable
+            @Override
+            public Long apply(@NonNull Transaction transaction)
+                    throws FirebaseFirestoreException {
+                // 1. ĐỌC hết trước.
+                DocumentSnapshot accountSnapshot = transaction.get(accountReference);
+                DocumentSnapshot limitsSnapshot = transaction.get(limitsReference);
+
+                // 2. KIỂM TRA.
+                requireActiveCheckingAccount(accountSnapshot, "Tài khoản");
+                requireOwner(accountSnapshot, ownerUid);
+
+                long balance = readLong(accountSnapshot, "balance");
+                String todayKey = DateTimeUtil.getTodayKey();
+                long spentToday = TransactionValidator.resolveSpentToday(
+                        accountSnapshot.getString("dailySpentDate"),
+                        accountSnapshot.getLong("dailySpentAmount"),
+                        todayKey);
+
+                Map<String, Object> updates = new HashMap<String, Object>();
+                long balanceAfter;
+                String type;
+                String direction;
+
+                if (isDeposit) {
+                    if (balance > Long.MAX_VALUE - amount) {
+                        throw rejection("Số dư tài khoản vượt giới hạn cho phép");
+                    }
+                    balanceAfter = balance + amount;
+                    type = TransactionRecord.TYPE_DEPOSIT;
+                    direction = TransactionRecord.DIRECTION_CREDIT;
+                } else {
+                    String debitError = TransactionValidator.validateDebit(
+                            balance, amount, 0L,
+                            readSingleLimit(limitsSnapshot),
+                            readDailyLimit(limitsSnapshot),
+                            spentToday);
+                    if (debitError != null) {
+                        throw rejection(debitError);
+                    }
+                    balanceAfter = balance - amount;
+                    type = TransactionRecord.TYPE_WITHDRAW;
+                    direction = TransactionRecord.DIRECTION_DEBIT;
+                    updates.put("dailySpentDate", todayKey);
+                    updates.put("dailySpentAmount", Long.valueOf(spentToday + amount));
+                }
+
+                // 3. GHI.
+                updates.put("balance", Long.valueOf(balanceAfter));
+                transaction.update(accountReference, updates);
+
+                transaction.set(recordReference, buildRecordData(
+                        referenceCode, ownerUid, accountNumber,
+                        type, direction, amount, balanceAfter, description,
+                        null, null));
+
+                return Long.valueOf(balanceAfter);
+            }
+        }).addOnSuccessListener(new OnSuccessListener<Long>() {
+            @Override
+            public void onSuccess(Long balanceAfter) {
+                callback.onSuccess(referenceCode, balanceAfter.longValue());
+            }
+        }).addOnFailureListener(new OnFailureListener() {
+            @Override
+            public void onFailure(@NonNull Exception exception) {
+                callback.onError(translateError(exception));
+            }
+        });
+    }
+
+    private Map<String, Object> buildRecordData(String referenceCode,
+                                                String ownerUid,
+                                                String accountNumber,
+                                                String type,
+                                                String direction,
+                                                long amount,
+                                                long balanceAfter,
+                                                String description,
+                                                String counterpartyAccountNumber,
+                                                String transferId) {
+        Map<String, Object> data = new HashMap<String, Object>();
+        data.put("referenceCode", referenceCode);
+        data.put("ownerUid", ownerUid);
+        data.put("accountNumber", accountNumber);
+        data.put("type", type);
+        data.put("direction", direction);
+        data.put("amount", Long.valueOf(amount));
+        data.put("fee", Long.valueOf(0L));
+        data.put("balanceAfter", Long.valueOf(balanceAfter));
+        data.put("status", TransactionRecord.STATUS_SUCCESS);
+        data.put("createdAt", FieldValue.serverTimestamp());
+
+        if (description != null && !description.trim().isEmpty()) {
+            data.put("description", description.trim());
+        }
+        if (counterpartyAccountNumber != null) {
+            data.put("counterpartyAccountNumber", counterpartyAccountNumber);
+            data.put("counterpartyBankCode", BANK_CODE_INTERNAL);
+        }
+        if (transferId != null) {
+            data.put("transferId", transferId);
+        }
+        return data;
+    }
+
+    private void requireActiveCheckingAccount(DocumentSnapshot snapshot, String label)
+            throws FirebaseFirestoreException {
+        if (!snapshot.exists()) {
+            throw rejection(label + " không tồn tại");
+        }
+        if (!Account.TYPE_CHECKING.equals(snapshot.getString("type"))) {
+            throw rejection(label + " phải là tài khoản thanh toán (checking)");
+        }
+        if (!Account.STATUS_ACTIVE.equals(snapshot.getString("status"))) {
+            throw rejection(label + " đã bị đóng hoặc không hoạt động");
+        }
+    }
+
+    private void requireOwner(DocumentSnapshot snapshot, String expectedOwnerUid)
+            throws FirebaseFirestoreException {
+        String actualOwnerUid = snapshot.getString("ownerUid");
+        if (expectedOwnerUid == null || !expectedOwnerUid.equals(actualOwnerUid)) {
+            throw rejection("Bạn không có quyền thao tác trên tài khoản này");
+        }
+    }
+
+    private long readLong(DocumentSnapshot snapshot, String fieldName) {
+        Long value = snapshot.getLong(fieldName);
+        if (value == null) {
+            return 0L;
+        }
+        return value.longValue();
+    }
+
+    private long readSingleLimit(DocumentSnapshot limitsSnapshot) {
+        if (limitsSnapshot.exists() && limitsSnapshot.getLong("singleTransactionLimit") != null) {
+            return limitsSnapshot.getLong("singleTransactionLimit").longValue();
+        }
+        return TransactionValidator.DEFAULT_SINGLE_TRANSACTION_LIMIT;
+    }
+
+    private long readDailyLimit(DocumentSnapshot limitsSnapshot) {
+        if (limitsSnapshot.exists() && limitsSnapshot.getLong("dailyLimit") != null) {
+            return limitsSnapshot.getLong("dailyLimit").longValue();
+        }
+        return TransactionValidator.DEFAULT_DAILY_LIMIT;
+    }
+
+    // Lỗi nghiệp vụ: ném ra để runTransaction huỷ, thông báo được chuyển nguyên cho người dùng.
+    private FirebaseFirestoreException rejection(String message) {
+        return new FirebaseFirestoreException(message,
+                FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+    }
+
+    // Mã giao dịch hiển thị trên biên lai: TX + yyyyMMddHHmmss + 4 chữ số ngẫu nhiên.
+    private String generateReferenceCode() {
+        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyyMMddHHmmss", Locale.US);
+        dateFormat.setTimeZone(TimeZone.getTimeZone(DateTimeUtil.TIME_ZONE_ID));
+        String timePart = dateFormat.format(new Date());
+        int randomPart = secureRandom.nextInt(10000);
+        return "TX" + timePart + String.format(Locale.US, "%04d", randomPart);
+    }
+
+    private String translateError(Exception exception) {
+        if (exception instanceof FirebaseNetworkException) {
+            return "Mất kết nối mạng, giao dịch chưa được thực hiện";
+        }
+        if (exception instanceof FirebaseFirestoreException) {
+            FirebaseFirestoreException firestoreException = (FirebaseFirestoreException) exception;
+            FirebaseFirestoreException.Code errorCode = firestoreException.getCode();
+
+            if (errorCode == FirebaseFirestoreException.Code.UNAVAILABLE) {
+                return "Mất kết nối mạng, giao dịch chưa được thực hiện";
+            }
+            if (errorCode == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                return "Không có quyền thực hiện giao dịch này";
+            }
+            if (errorCode == FirebaseFirestoreException.Code.FAILED_PRECONDITION) {
+                return exception.getMessage();
+            }
+        }
+        return "Giao dịch thất bại: " + exception.getMessage();
+    }
+}
