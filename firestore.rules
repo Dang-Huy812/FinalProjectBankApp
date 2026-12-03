@@ -24,9 +24,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /accounts/{accountNumber} {
+      allow read: if isOfficer()
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isOfficer();
+      allow update: if isOfficer();
+      allow delete: if false;
+    }
+
     match /interest_rates/{rateId} {
       allow read: if isSignedIn();
       allow write: if isOfficer();
+
+      match /history/{historyId} {
+        allow read: if isOfficer();
+        allow create: if isOfficer();
+        allow update, delete: if false;
+      }
     }
 
     match /branches/{branchId} {

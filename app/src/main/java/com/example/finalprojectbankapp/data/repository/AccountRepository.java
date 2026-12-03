@@ -17,11 +17,18 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Transaction;
+import com.google.firebase.firestore.EventListener;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.QuerySnapshot;
 
 import java.security.SecureRandom;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 public class AccountRepository {
 
@@ -40,6 +47,18 @@ public class AccountRepository {
         void onError(String message);
     }
 
+    public interface AccountListCallback {
+        void onData(List<Account> accounts);
+
+        void onError(String message);
+    }
+
+    public interface AccountCallback {
+        void onData(Account account);
+
+        void onError(String message);
+    }
+
     public void openAccount(OpenAccountRequest request, String officerUid,
                             OpenAccountCallback callback) {
         String type = request.getType();
@@ -52,6 +71,91 @@ public class AccountRepository {
         }
 
         tryOpenAccount(request, officerUid, 1, callback);
+    }
+
+    // Nghe realtime toàn bộ tài khoản của một khách. Nhớ gọi remove() trên kết quả trả về khi không dùng nữa.
+    public ListenerRegistration observeAccounts(String ownerUid,
+                                                final AccountListCallback callback) {
+        return firebaseFirestore.collection(COLLECTION_ACCOUNTS)
+                .whereEqualTo("ownerUid", ownerUid)
+                .addSnapshotListener(new EventListener<QuerySnapshot>() {
+                    @Override
+                    public void onEvent(@Nullable QuerySnapshot querySnapshot,
+                                        @Nullable FirebaseFirestoreException error) {
+                        if (error != null) {
+                            callback.onError(translateError(error));
+                            return;
+                        }
+                        if (querySnapshot == null) {
+                            return;
+                        }
+
+                        List<Account> accounts = new ArrayList<Account>();
+                        for (DocumentSnapshot documentSnapshot : querySnapshot.getDocuments()) {
+                            Account account = documentSnapshot.toObject(Account.class);
+                            if (account == null) {
+                                continue;
+                            }
+                            account.setAccountNumber(documentSnapshot.getId());
+                            accounts.add(account);
+                        }
+
+                        // Sắp ở máy (checking, saving, mortgage; cùng loại thì theo số tài khoản)
+                        // để không cần composite index.
+                        Collections.sort(accounts, new Comparator<Account>() {
+                            @Override
+                            public int compare(Account first, Account second) {
+                                int typeDifference = getTypeOrder(first.getType())
+                                        - getTypeOrder(second.getType());
+                                if (typeDifference != 0) {
+                                    return typeDifference;
+                                }
+                                return first.getAccountNumber()
+                                        .compareTo(second.getAccountNumber());
+                            }
+                        });
+                        callback.onData(accounts);
+                    }
+                });
+    }
+
+    // Nghe realtime một tài khoản theo số tài khoản.
+    public ListenerRegistration observeAccount(String accountNumber,
+                                               final AccountCallback callback) {
+        return firebaseFirestore.collection(COLLECTION_ACCOUNTS)
+                .document(accountNumber)
+                .addSnapshotListener(new EventListener<DocumentSnapshot>() {
+                    @Override
+                    public void onEvent(@Nullable DocumentSnapshot documentSnapshot,
+                                        @Nullable FirebaseFirestoreException error) {
+                        if (error != null) {
+                            callback.onError(translateError(error));
+                            return;
+                        }
+                        if (documentSnapshot == null || !documentSnapshot.exists()) {
+                            callback.onError("Không tìm thấy tài khoản");
+                            return;
+                        }
+
+                        Account account = documentSnapshot.toObject(Account.class);
+                        if (account == null) {
+                            callback.onError("Dữ liệu tài khoản không hợp lệ");
+                            return;
+                        }
+                        account.setAccountNumber(documentSnapshot.getId());
+                        callback.onData(account);
+                    }
+                });
+    }
+
+    private int getTypeOrder(String type) {
+        if (Account.TYPE_CHECKING.equals(type)) {
+            return 0;
+        }
+        if (Account.TYPE_SAVING.equals(type)) {
+            return 1;
+        }
+        return 2;
     }
 
     // Mỗi lần thử sinh một số tài khoản mới. Nếu số đã tồn tại thì thử lại với số khác.

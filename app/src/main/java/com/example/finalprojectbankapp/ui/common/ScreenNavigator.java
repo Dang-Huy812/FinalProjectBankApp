@@ -7,11 +7,13 @@ import com.example.finalprojectbankapp.data.model.User;
 import com.example.finalprojectbankapp.ui.auth.LoginActivity;
 import com.example.finalprojectbankapp.ui.customer.CustomerHomeActivity;
 import com.example.finalprojectbankapp.ui.officer.OfficerHomeActivity;
+import com.example.finalprojectbankapp.ui.customer.AccountDetailActivity;
 
 public class ScreenNavigator {
 
     public static final String EXTRA_USER_EMAIL = "extra_user_email";
     public static final String EXTRA_USER_ROLE = "extra_user_role";
+    public static final String EXTRA_ACCOUNT_NUMBER = "extra_account_number";
 
     private ScreenNavigator() {
     }
@@ -36,6 +38,13 @@ public class ScreenNavigator {
         Intent screenIntent = new Intent(currentActivity, screenClass);
         screenIntent.putExtra(EXTRA_USER_ROLE, User.ROLE_OFFICER);
         currentActivity.startActivity(screenIntent);
+    }
+
+    // Mở màn chi tiết một tài khoản của khách (không xoá màn trước để nút Back quay lại được).
+    public static void openAccountDetailScreen(Activity currentActivity, String accountNumber) {
+        Intent detailIntent = new Intent(currentActivity, AccountDetailActivity.class);
+        detailIntent.putExtra(EXTRA_ACCOUNT_NUMBER, accountNumber);
+        currentActivity.startActivity(detailIntent);
     }
 
     public static void openLoginScreen(Activity currentActivity) {

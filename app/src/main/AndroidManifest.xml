@@ -38,5 +38,8 @@
         <activity android:name=".ui.officer.InterestRateActivity"
             android:exported="false"/>
 
+        <activity android:name=".ui.customer.AccountDetailActivity"
+            android:exported="false"/>
+
     </application>
 </manifest>
