@@ -15,7 +15,6 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 import com.google.firebase.storage.UploadTask;
@@ -86,46 +85,20 @@ public class ProfileRepository {
             final String address,
             final ActionCallback callback) {
 
+        Map<String, Object> updates =
+                new HashMap<String, Object>();
+
+        updates.put("phone", phone);
+        updates.put("address", address);
+        updates.put("updatedAt", FieldValue.serverTimestamp());
+
         firebaseFirestore.collection(COLLECTION_USERS)
-                .whereEqualTo("phone", phone)
-                .get()
-                .addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+                .document(uid)
+                .update(updates)
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
                     @Override
-                    public void onSuccess(QuerySnapshot querySnapshot) {
-                        for (DocumentSnapshot documentSnapshot
-                                : querySnapshot.getDocuments()) {
-                            if (!uid.equals(documentSnapshot.getId())) {
-                                callback.onError(
-                                        "Số điện thoại đã được tài khoản khác sử dụng"
-                                );
-                                return;
-                            }
-                        }
-
-                        Map<String, Object> updates =
-                                new HashMap<String, Object>();
-
-                        updates.put("phone", phone);
-                        updates.put("address", address);
-                        updates.put("updatedAt", FieldValue.serverTimestamp());
-
-                        firebaseFirestore.collection(COLLECTION_USERS)
-                                .document(uid)
-                                .update(updates)
-                                .addOnSuccessListener(new OnSuccessListener<Void>() {
-                                    @Override
-                                    public void onSuccess(Void unused) {
-                                        callback.onSuccess();
-                                    }
-                                })
-                                .addOnFailureListener(new OnFailureListener() {
-                                    @Override
-                                    public void onFailure(@NonNull Exception exception) {
-                                        callback.onError(
-                                                translateFirestoreError(exception)
-                                        );
-                                    }
-                                });
+                    public void onSuccess(Void unused) {
+                        callback.onSuccess();
                     }
                 })
                 .addOnFailureListener(new OnFailureListener() {
