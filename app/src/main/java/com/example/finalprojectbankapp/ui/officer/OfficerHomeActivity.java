@@ -18,6 +18,7 @@ public class OfficerHomeActivity extends AppCompatActivity {
     private TextView textViewUserEmail;
     private MaterialButton buttonCreateCustomer;
     private MaterialButton buttonOpenAccount;
+    private MaterialButton buttonInterestRates;
     private MaterialButton buttonLogout;
     private SessionViewModel sessionViewModel;
 
@@ -36,6 +37,7 @@ public class OfficerHomeActivity extends AppCompatActivity {
         textViewUserEmail = findViewById(R.id.textViewUserEmail);
         buttonCreateCustomer = findViewById(R.id.buttonCreateCustomer);
         buttonOpenAccount = findViewById(R.id.buttonOpenAccount);
+        buttonInterestRates = findViewById(R.id.buttonInterestRates);
         buttonLogout = findViewById(R.id.buttonLogout);
         sessionViewModel = new ViewModelProvider(this).get(SessionViewModel.class);
 
@@ -58,6 +60,14 @@ public class OfficerHomeActivity extends AppCompatActivity {
             public void onClick(View view) {
                 ScreenNavigator.openOfficerScreen(
                         OfficerHomeActivity.this, OpenAccountActivity.class);
+            }
+        });
+
+        buttonInterestRates.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                ScreenNavigator.openOfficerScreen(
+                        OfficerHomeActivity.this, InterestRateActivity.class);
             }
         });
 

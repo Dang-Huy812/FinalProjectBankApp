@@ -36,6 +36,13 @@
         android:text="Mở tài khoản cho khách" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/buttonInterestRates"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Lãi suất tiết kiệm" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/buttonLogout"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
