@@ -1,7 +1,18 @@
 package com.example.finalprojectbankapp.data.model;
 
+import com.google.firebase.firestore.Exclude;
+
 public class User {
-    private String uid, email, role, status;
+
+    public static final String ROLE_CUSTOMER = "customer";
+    public static final String ROLE_OFFICER = "officer";
+    public static final String STATUS_ACTIVE = "active";
+    public static final String STATUS_LOCKED = "locked";
+
+    private String uid;
+    private String email;
+    private String role;
+    private String status;
 
     public User() {
     }
@@ -36,5 +47,20 @@ public class User {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    @Exclude
+    public boolean isOfficer() {
+        return ROLE_OFFICER.equals(this.role);
+    }
+
+    @Exclude
+    public boolean isCustomer() {
+        return ROLE_CUSTOMER.equals(this.role);
+    }
+
+    @Exclude
+    public boolean isLocked() {
+        return STATUS_LOCKED.equals(this.status);
     }
 }

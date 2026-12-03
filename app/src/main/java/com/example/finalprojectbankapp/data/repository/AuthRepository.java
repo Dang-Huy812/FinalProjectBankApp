@@ -9,30 +9,44 @@ import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
-import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.auth.FirebaseUser;
 
 public class AuthRepository {
-    private final FirebaseAuth firebaseAuth = FirebaseAuth.getInstance(); // cầu nồi đến với dịch vụ làm việc kiểm tra tài khoản mật khẩu
-    private final FirebaseFirestore firebaseFirestore = FirebaseFirestore.getInstance(); //obj thao tác với toàn bộ dữ liệu trên firebase
+
+    private final FirebaseAuth firebaseAuth = FirebaseAuth.getInstance();
 
     public interface LoginCallback {
         void onSuccess();
+
         void onError(String message);
     }
 
-    public void signIn(String email,String password, final LoginCallback callback) {
+    public void signIn(String email, String password, final LoginCallback callback) {
         firebaseAuth.signInWithEmailAndPassword(email, password)
                 .addOnSuccessListener(new OnSuccessListener<AuthResult>() {
                     @Override
                     public void onSuccess(AuthResult authResult) {
                         callback.onSuccess();
                     }
-                }).addOnFailureListener(new OnFailureListener() {
+                })
+                .addOnFailureListener(new OnFailureListener() {
                     @Override
-                    public void onFailure(@NonNull Exception e) {
-                        callback.onError(translateAuthError(e));
+                    public void onFailure(@NonNull Exception exception) {
+                        callback.onError(translateAuthError(exception));
                     }
                 });
+    }
+
+    public String getCurrentUserId() {
+        FirebaseUser currentUser = firebaseAuth.getCurrentUser();
+        if (currentUser == null) {
+            return null;
+        }
+        return currentUser.getUid();
+    }
+
+    public void signOut() {
+        firebaseAuth.signOut();
     }
 
     private String translateAuthError(Exception exception) {
@@ -48,38 +62,3 @@ public class AuthRepository {
         return "Đăng nhập thất bại: " + exception.getMessage();
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
