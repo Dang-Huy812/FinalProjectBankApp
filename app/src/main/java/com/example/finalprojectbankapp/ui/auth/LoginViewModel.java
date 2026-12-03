@@ -8,6 +8,7 @@ import com.example.finalprojectbankapp.data.model.User;
 import com.example.finalprojectbankapp.data.repository.AuthRepository;
 import com.example.finalprojectbankapp.data.repository.UserRepository;
 import com.example.finalprojectbankapp.util.Resource;
+import com.example.finalprojectbankapp.util.UserAccessChecker;
 
 public class LoginViewModel extends ViewModel {
 
@@ -58,15 +59,11 @@ public class LoginViewModel extends ViewModel {
     }
 
     private void checkUserAllowed(User user) {
-        if (user.isLocked()) {
-            authRepository.signOut();
-            loginResult.setValue(Resource.<User>error("Tài khoản đã bị khoá, vui lòng liên hệ ngân hàng"));
-            return;
-        }
+        String deniedMessage = UserAccessChecker.getDeniedMessage(user);
 
-        if (!user.isOfficer() && !user.isCustomer()) {
+        if (deniedMessage != null) {
             authRepository.signOut();
-            loginResult.setValue(Resource.<User>error("Tài khoản chưa được phân quyền"));
+            loginResult.setValue(Resource.<User>error(deniedMessage));
             return;
         }
 

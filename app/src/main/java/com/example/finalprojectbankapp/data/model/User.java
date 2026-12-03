@@ -63,4 +63,9 @@ public class User {
     public boolean isLocked() {
         return STATUS_LOCKED.equals(this.status);
     }
+
+    @Exclude
+    public boolean isActive() {
+        return STATUS_ACTIVE.equals(this.status);
+    }
 }
