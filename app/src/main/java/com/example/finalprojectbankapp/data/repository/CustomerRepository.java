@@ -17,6 +17,7 @@ import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
@@ -25,6 +26,10 @@ import com.google.firebase.firestore.QuerySnapshot;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 public class CustomerRepository {
 
@@ -41,11 +46,64 @@ public class CustomerRepository {
         void onError(String message);
     }
 
+    public interface CustomerListCallback {
+        void onSuccess(List<User> customers);
+
+        void onError(String message);
+    }
+
     // Chuỗi các bước: kiểm tra trùng CCCD -> kiểm tra trùng SĐT
     // -> tạo tài khoản Auth (bằng FirebaseApp phụ) -> ghi hồ sơ users/{uid}.
     public void createCustomer(final CreateCustomerRequest request, final String officerUid,
                                final CreateCustomerCallback callback) {
         checkNationalIdNotUsed(request, officerUid, callback);
+    }
+
+    // Lấy danh sách khách đang hoạt động, sắp xếp theo tên (sắp ở máy để khỏi cần composite index).
+    public void getActiveCustomers(final CustomerListCallback callback) {
+        firebaseFirestore.collection(COLLECTION_USERS)
+                .whereEqualTo("role", User.ROLE_CUSTOMER)
+                .get()
+                .addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+                    @Override
+                    public void onSuccess(QuerySnapshot querySnapshot) {
+                        List<User> customers = new ArrayList<User>();
+                        for (DocumentSnapshot documentSnapshot : querySnapshot.getDocuments()) {
+                            User user = documentSnapshot.toObject(User.class);
+                            if (user == null) {
+                                continue;
+                            }
+                            user.setUid(documentSnapshot.getId());
+                            if (user.isActive()) {
+                                customers.add(user);
+                            }
+                        }
+
+                        Collections.sort(customers, new Comparator<User>() {
+                            @Override
+                            public int compare(User first, User second) {
+                                return getSortName(first).compareToIgnoreCase(getSortName(second));
+                            }
+                        });
+                        callback.onSuccess(customers);
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception exception) {
+                        callback.onError(translateFirestoreError(exception));
+                    }
+                });
+    }
+
+    private String getSortName(User user) {
+        if (user.getFullName() != null) {
+            return user.getFullName();
+        }
+        if (user.getEmail() != null) {
+            return user.getEmail();
+        }
+        return "";
     }
 
     private void checkNationalIdNotUsed(final CreateCustomerRequest request,

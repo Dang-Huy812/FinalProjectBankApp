@@ -31,6 +31,9 @@
 
         <activity android:name=".ui.officer.CreateCustomerActivity"
             android:exported="false"/>
+
+        <activity android:name=".ui.officer.OpenAccountActivity"
+            android:exported="false"/>
     </application>
 
 </manifest>

@@ -5,6 +5,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.Calendar;
 
 // Định dạng ngày giờ hiển thị và khoá ngày yyyyMMdd cho hạn mức ngày.
 // Luôn dùng múi giờ Việt Nam để "ngày" không lệch theo múi giờ của máy.
@@ -53,6 +54,22 @@ public class DateTimeUtil {
     // Khác nhau (hoặc null) nghĩa là hôm nay chưa chi gì: coi như đã chi 0.
     public static boolean isToday(String dayKey) {
         return getTodayKey().equals(dayKey);
+    }
+
+    // Cộng thêm số tháng (dùng tính ngày đáo hạn tiết kiệm, ngày đến hạn trả nợ hàng tháng).
+    public static Date addMonths(Date date, int months) {
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone(TIME_ZONE_ID));
+        calendar.setTime(date);
+        calendar.add(Calendar.MONTH, months);
+        return calendar.getTime();
+    }
+
+    // Cộng thêm số ngày (dùng tính ngày đến hạn trả nợ mỗi 2 tuần = 14 ngày).
+    public static Date addDays(Date date, int days) {
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone(TIME_ZONE_ID));
+        calendar.setTime(date);
+        calendar.add(Calendar.DAY_OF_MONTH, days);
+        return calendar.getTime();
     }
 
     // Đọc ngày người dùng nhập dạng dd/MM/yyyy (ví dụ ngày sinh).
