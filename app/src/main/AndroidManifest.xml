@@ -20,10 +20,13 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ui.auth.MainActivity"
+        <activity android:name=".ui.auth.LoginActivity"
             android:exported="false"/>
 
-        <activity android:name=".ui.auth.LoginActivity"
+        <activity android:name=".ui.customer.CustomerHomeActivity"
+            android:exported="false"/>
+
+        <activity android:name=".ui.officer.OfficerHomeActivity"
             android:exported="false"/>
     </application>
 

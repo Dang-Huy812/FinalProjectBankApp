@@ -1,19 +1,16 @@
 package com.example.finalprojectbankapp.ui.auth;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.util.Patterns;
 import android.view.View;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
-
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
-
 import com.example.finalprojectbankapp.R;
 import com.example.finalprojectbankapp.data.model.User;
+import com.example.finalprojectbankapp.ui.common.ScreenNavigator;
 import com.example.finalprojectbankapp.util.Resource;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
@@ -89,7 +86,7 @@ public class LoginActivity extends AppCompatActivity {
         }
 
         if (state == Resource.State.SUCCESS) {
-            openMainScreen(resource.getData());
+            ScreenNavigator.openHomeScreen(LoginActivity.this, resource.getData());
         }
     }
 
@@ -147,13 +144,5 @@ public class LoginActivity extends AppCompatActivity {
             return "";
         }
         return editText.getText().toString();
-    }
-
-    private void openMainScreen(User user) {
-        Toast.makeText(this, "Đăng nhập thành công, vai trò: " + user.getRole(), Toast.LENGTH_LONG).show();
-
-        Intent mainIntent = new Intent(LoginActivity.this, com.example.finalprojectbankapp.ui.auth.MainActivity.class);
-        startActivity(mainIntent);
-        finish();
     }
 }

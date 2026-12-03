@@ -1,0 +1,43 @@
+package com.example.finalprojectbankapp.ui.common;
+
+import android.app.Activity;
+import android.content.Intent;
+
+import com.example.finalprojectbankapp.data.model.User;
+import com.example.finalprojectbankapp.ui.auth.LoginActivity;
+import com.example.finalprojectbankapp.ui.customer.CustomerHomeActivity;
+import com.example.finalprojectbankapp.ui.officer.OfficerHomeActivity;
+
+public class ScreenNavigator {
+
+    public static final String EXTRA_USER_EMAIL = "extra_user_email";
+    public static final String EXTRA_USER_ROLE = "extra_user_role";
+
+    private ScreenNavigator() {
+    }
+
+    public static void openHomeScreen(Activity currentActivity, User user) {
+        Intent homeIntent;
+
+        if (user.isOfficer()) {
+            homeIntent = new Intent(currentActivity, OfficerHomeActivity.class);
+        } else {
+            homeIntent = new Intent(currentActivity, CustomerHomeActivity.class);
+        }
+
+        homeIntent.putExtra(EXTRA_USER_EMAIL, user.getEmail());
+        homeIntent.putExtra(EXTRA_USER_ROLE, user.getRole());
+        startAsNewTask(currentActivity, homeIntent);
+    }
+
+    public static void openLoginScreen(Activity currentActivity) {
+        Intent loginIntent = new Intent(currentActivity, LoginActivity.class);
+        startAsNewTask(currentActivity, loginIntent);
+    }
+
+    private static void startAsNewTask(Activity currentActivity, Intent intent) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        currentActivity.startActivity(intent);
+        currentActivity.finish();
+    }
+}
