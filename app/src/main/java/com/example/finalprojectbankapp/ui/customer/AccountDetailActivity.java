@@ -1,3 +1,4 @@
+
 package com.example.finalprojectbankapp.ui.customer;
 
 import android.content.ClipData;
@@ -16,12 +17,15 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.example.finalprojectbankapp.R;
 import com.example.finalprojectbankapp.data.model.Account;
+import com.example.finalprojectbankapp.data.model.InterestRate;
 import com.example.finalprojectbankapp.ui.common.ScreenNavigator;
 import com.example.finalprojectbankapp.util.AccountDisplayHelper;
 import com.example.finalprojectbankapp.util.DateTimeUtil;
 import com.example.finalprojectbankapp.util.MoneyFormatter;
 import com.example.finalprojectbankapp.util.Resource;
 import com.google.android.material.button.MaterialButton;
+
+import java.util.Locale;
 
 public class AccountDetailActivity extends AppCompatActivity {
 
@@ -37,6 +41,7 @@ public class AccountDetailActivity extends AppCompatActivity {
 
     private AccountDetailViewModel accountDetailViewModel;
     private MortgageDetailViewModel mortgageDetailViewModel;
+    private SavingDetailViewModel savingDetailViewModel;
 
     private String accountNumber;
     private Account currentAccount;
@@ -73,7 +78,12 @@ public class AccountDetailActivity extends AppCompatActivity {
         mortgageDetailViewModel = new ViewModelProvider(this)
                 .get(MortgageDetailViewModel.class);
 
+        savingDetailViewModel = new ViewModelProvider(this)
+                .get(SavingDetailViewModel.class);
+
         observeAccount();
+        observeSavingRate();
+
         accountDetailViewModel.startObserving(accountNumber);
 
         buttonCopyAccountNumber.setOnClickListener(
@@ -125,6 +135,18 @@ public class AccountDetailActivity extends AppCompatActivity {
                     @Override
                     public void onChanged(Resource<Account> resource) {
                         showAccountResult(resource);
+                    }
+                }
+        );
+    }
+
+    private void observeSavingRate() {
+        savingDetailViewModel.getRateResult().observe(
+                this,
+                new Observer<Resource<InterestRate>>() {
+                    @Override
+                    public void onChanged(Resource<InterestRate> resource) {
+                        showSavingRateResult(resource);
                     }
                 }
         );
@@ -206,12 +228,7 @@ public class AccountDetailActivity extends AppCompatActivity {
             showCheckingDetails(account, stringBuilder);
         } else if (Account.TYPE_SAVING.equals(type)) {
             buttonToggleFrequency.setVisibility(View.GONE);
-
-            stringBuilder.append(
-                    "\n(Lãi suất và lãi hàng tháng sẽ hiển thị ở bước sau)"
-            );
-
-            textViewExtra.setText(stringBuilder.toString());
+            showSavingDetails(account);
         } else if (Account.TYPE_MORTGAGE.equals(type)) {
             showMortgageDetails(account);
         } else {
@@ -237,6 +254,157 @@ public class AccountDetailActivity extends AppCompatActivity {
                 .append(MoneyFormatter.formatVnd(spentToday));
 
         textViewExtra.setText(stringBuilder.toString());
+    }
+
+    private void showSavingDetails(Account account) {
+        buttonToggleFrequency.setVisibility(View.GONE);
+
+        Long termMonths = account.getTermMonths();
+
+        if (termMonths == null) {
+            textViewError.setText(
+                    "Tài khoản tiết kiệm chưa có thông tin kỳ hạn"
+            );
+            textViewError.setVisibility(View.VISIBLE);
+            textViewExtra.setText(buildSavingBaseInfo(account));
+            return;
+        }
+
+        savingDetailViewModel.observeRate(termMonths.longValue());
+    }
+
+    private void showSavingRateResult(
+            Resource<InterestRate> resource
+    ) {
+        if (currentAccount == null
+                || !Account.TYPE_SAVING.equals(currentAccount.getType())
+                || resource == null) {
+            return;
+        }
+
+        Resource.State state = resource.getState();
+
+        if (state == Resource.State.LOADING) {
+            progressBarDetail.setVisibility(View.VISIBLE);
+            textViewError.setVisibility(View.GONE);
+
+            textViewExtra.setText(
+                    buildSavingBaseInfo(currentAccount)
+                            + "\nĐang tải thông tin lãi suất..."
+            );
+            return;
+        }
+
+        progressBarDetail.setVisibility(View.GONE);
+
+        if (state == Resource.State.ERROR) {
+            textViewError.setText(resource.getMessage());
+            textViewError.setVisibility(View.VISIBLE);
+            textViewExtra.setText(
+                    buildSavingBaseInfo(currentAccount)
+            );
+            return;
+        }
+
+        InterestRate interestRate = resource.getData();
+
+        if (interestRate == null
+                || interestRate.getAnnualRate() == null) {
+            textViewError.setText("Dữ liệu lãi suất không hợp lệ");
+            textViewError.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        textViewError.setVisibility(View.GONE);
+
+        showSavingRateDetails(currentAccount, interestRate);
+    }
+
+    private void showSavingRateDetails(
+            Account account,
+            InterestRate interestRate
+    ) {
+        long balance = account.getBalance() == null
+                ? 0L
+                : account.getBalance().longValue();
+
+        long termMonths = account.getTermMonths() == null
+                ? 0L
+                : account.getTermMonths().longValue();
+
+        double annualRate = interestRate.getAnnualRate().doubleValue();
+
+        long monthlyInterest = Math.round(
+                balance * annualRate / 100.0 / 12.0
+        );
+
+        StringBuilder stringBuilder = new StringBuilder();
+
+        stringBuilder.append(buildSavingBaseInfo(account));
+
+        stringBuilder.append("\nKỳ hạn: ")
+                .append(InterestRate.getTermLabel(termMonths))
+                .append("\n");
+
+        stringBuilder.append("Lãi suất hiện hành: ")
+                .append(String.format(
+                        Locale.getDefault(),
+                        "%.2f",
+                        annualRate
+                ))
+                .append("%/năm\n");
+
+        stringBuilder.append("Lãi dự kiến mỗi tháng: ")
+                .append(MoneyFormatter.formatVnd(monthlyInterest))
+                .append("\n");
+
+        if (termMonths > 0L) {
+            long totalInterest = Math.round(
+                    balance * annualRate * termMonths / 1200.0
+            );
+
+            stringBuilder.append("Tổng lãi dự kiến đến hạn: ")
+                    .append(MoneyFormatter.formatVnd(totalInterest))
+                    .append("\n");
+        }
+
+        textViewExtra.setText(stringBuilder.toString());
+    }
+
+    private String buildSavingBaseInfo(Account account) {
+        StringBuilder stringBuilder = new StringBuilder();
+
+        if (Account.STATUS_CLOSED.equals(account.getStatus())) {
+            stringBuilder.append("Trạng thái: Đã đóng\n");
+        } else {
+            stringBuilder.append("Trạng thái: Đang hoạt động\n");
+        }
+
+        if (account.getCreatedAt() != null) {
+            stringBuilder.append("Ngày mở tài khoản: ")
+                    .append(DateTimeUtil.formatDate(
+                            account.getCreatedAt().toDate()
+                    ))
+                    .append("\n");
+        }
+
+        if (account.getStartDate() != null) {
+            stringBuilder.append("Ngày bắt đầu gửi: ")
+                    .append(DateTimeUtil.formatDate(
+                            account.getStartDate().toDate()
+                    ))
+                    .append("\n");
+        }
+
+        if (account.getMaturityDate() != null) {
+            stringBuilder.append("Ngày đáo hạn: ")
+                    .append(DateTimeUtil.formatDate(
+                            account.getMaturityDate().toDate()
+                    ))
+                    .append("\n");
+        }
+
+        return stringBuilder.toString();
     }
 
     private void showMortgageDetails(Account account) {
@@ -286,7 +454,7 @@ public class AccountDetailActivity extends AppCompatActivity {
 
         stringBuilder.append("Lãi suất: ")
                 .append(String.format(
-                        java.util.Locale.getDefault(),
+                        Locale.getDefault(),
                         "%.2f",
                         account.getAnnualInterestRate() == null
                                 ? 0.0
@@ -306,7 +474,7 @@ public class AccountDetailActivity extends AppCompatActivity {
 
         stringBuilder.append("Số kỳ thanh toán: ")
                 .append(String.format(
-                        java.util.Locale.getDefault(),
+                        Locale.getDefault(),
                         "%.2f",
                         numberOfPeriods
                 ))
