@@ -18,6 +18,8 @@ import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.Transaction;
 import com.google.firebase.firestore.WriteBatch;
+import com.google.firebase.firestore.EventListener;
+import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,6 +42,12 @@ public class InterestRateRepository {
 
     public interface HistoryCallback {
         void onSuccess(List<InterestRateHistory> historyList);
+
+        void onError(String message);
+    }
+
+    public interface RateCallback {
+        void onData(InterestRate interestRate);
 
         void onError(String message);
     }
@@ -103,6 +111,44 @@ public class InterestRateRepository {
                     @Override
                     public void onFailure(@NonNull Exception exception) {
                         callback.onError(translateError(exception));
+                    }
+                });
+    }
+    // Theo dõi lãi suất của một kỳ hạn.
+// Khi Officer thay đổi lãi suất, callback sẽ nhận dữ liệu mới.
+    public ListenerRegistration observeRate(
+            long termMonths,
+            final RateCallback callback) {
+
+        return firebaseFirestore.collection(COLLECTION_INTEREST_RATES)
+                .document(InterestRate.buildDocumentId(termMonths))
+                .addSnapshotListener(new EventListener<DocumentSnapshot>() {
+                    @Override
+                    public void onEvent(
+                            @Nullable DocumentSnapshot documentSnapshot,
+                            @Nullable FirebaseFirestoreException error) {
+
+                        if (error != null) {
+                            callback.onError(translateError(error));
+                            return;
+                        }
+
+                        if (documentSnapshot == null
+                                || !documentSnapshot.exists()) {
+                            callback.onError("Không tìm thấy lãi suất kỳ hạn này");
+                            return;
+                        }
+
+                        InterestRate interestRate =
+                                documentSnapshot.toObject(InterestRate.class);
+
+                        if (interestRate == null
+                                || interestRate.getAnnualRate() == null) {
+                            callback.onError("Dữ liệu lãi suất không hợp lệ");
+                            return;
+                        }
+
+                        callback.onData(interestRate);
                     }
                 });
     }
